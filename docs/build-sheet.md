@@ -281,18 +281,18 @@ flowchart TD
 ### M11 Test map: what proves each acceptance criterion
 | Acceptance criterion | Test | Gate | Result |
 |---|---|---|---|
-| A tap on the pill opens the source app 20 times in 20 | on-device tap test over adb | G2 | not run |
-| Spotify, Maps, Uber, Bolt, Clock and calls each show the right capsule | fixture notifications plus a live check of 6 apps | G2 | not run |
+| A tap on the pill opens the source app 20 times in 20 | on-device tap test over adb | G2 | passed once (timer opened Clock); 20-in-20 not run |
+| Spotify, Maps, Uber, Bolt, Clock and calls each show the right capsule | fixture notifications plus a live check of 6 apps | G2 | Clock passed after the Android 17 MetricStyle fix; other 5 not run |
 | Timer still rings after the app is killed | kill mid-timer over adb | G2 | not run |
-| No notification text in storage or logs | unit test plus a grep of the Diag log | G0 | not run |
-| Memory under 60 MB PSS with 2 activities | `dumpsys meminfo` after 10 min | G4 | not run |
+| No notification text in storage or logs | unit test plus a grep of the Diag log | G0 | passed: the log held only the geometry line |
+| Memory under 60 MB PSS with 2 activities | `dumpsys meminfo` after 10 min | G4 | 41 MB PSS, release build, 1 activity, 1 min; 2 activities for 10 min not run |
 | A clean clone builds and signs in CI under 20 min | release workflow on a tag | G3 | not run |
 | Setup screen gets a fresh install to a working capsule | uninstall, reinstall, follow only the screen | G4 | not run |
 | "Made with ❤️ by Brian Gachichio" shows in About, name links to x.com/b_gachichio | UI test | G2 | not run |
-| Capsule never covers clock, Wi-Fi, signal or battery at 80 to 130 % size | `GeometryTest` + mock-up check (39 of 39 clear) + phone screenshot | G2 | mock-up passed, phone not run |
+| Capsule never covers clock, Wi-Fi, signal or battery at 80 to 130 % size | `GeometryTest` + mock-up check (39 of 39 clear) + phone screenshot | G2 | passed on the Pixel at 130 % text after the cutout-path fix |
 | Claude, Claude Duet, Gemini Live and ChatGPT show Listening and Speaking | live check on the Pixel with each app | G2 | not run |
-| Lock screen shows no private text | lock during navigation and a call | G0 | not run |
-| Outside tap, swipe up or 6 s idle folds the card; the card never switches activity under the thumb | on-device gesture test + `UiRulesTest` | G2 | unit tests written, not run |
+| Lock screen shows no private text | lock during navigation and a call | G0 | passed for a public timer on the always-on display (countdown only, no expand); navigation and a call not run |
+| Outside tap, swipe up or 6 s idle folds the card; the card never switches activity under the thumb | on-device gesture test + `UiRulesTest` | G2 | hold expanded and outside tap folded on the Pixel; swipe up and 6 s not run |
 | TalkBack reaches Hide, Next and Close as actions | TalkBack walk-through on the Pixel | G2 | not run |
 | Animations off in Developer options makes the capsule still, live, with no restart | toggle the scale while an activity runs | G2 | not run |
 
