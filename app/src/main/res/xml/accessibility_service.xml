@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Least privilege: window-state events only (to know which app is in front and hide in fullscreen);
+     canRetrieveWindowContent=false means the service cannot read anything on screen.
+     isAccessibilityTool is false because this is not an accessibility tool; claiming otherwise would be untrue. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="false"
+    android:isAccessibilityTool="false"
+    android:notificationTimeout="200"
+    android:description="@string/a11y_description"
+    android:summary="@string/a11y_summary" />

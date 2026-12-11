@@ -1,0 +1,86 @@
+# DEPLOY: Pixel Capsule
+
+Build on the Lenovo, release from GitHub Actions, install on the Pixel 9 Pro. Nothing runs on the VM.
+
+## 1. One-time: toolchain (Lenovo)
+
+```bash
+free -m | awk 'NR==2{print "available MB:", $7}'   # builder §3.2: need 3000+ before a Gradle build
+```
+
+JDK 17 and Android SDK platform 36 are installed (build sheet F3). The repo has no `gradle-wrapper.jar` yet (the AI Studio export shipped without binaries). Generate it once with any Gradle 8.x on the PATH, then commit it:
+
+```bash
+gradle wrapper --gradle-version 9.3.1 --distribution-type bin
+./gradlew --version
+```
+
+Then add `distributionSha256Sum=<value>` to `gradle/wrapper/gradle-wrapper.properties`, taking the value from https://gradle.org/release-checksums/ for gradle-9.3.1-bin.zip.
+
+## 2. One-time: signing key (Brian, at a terminal)
+
+The key never enters the repo, a prompt or a chat.
+
+```bash
+mkdir -p ~/secrets/pixel-capsule && chmod 700 ~/secrets/pixel-capsule
+keytool -genkeypair -v -keystore ~/secrets/pixel-capsule/upload.jks -alias capsule -keyalg RSA -keysize 4096 -validity 10000
+chmod 600 ~/secrets/pixel-capsule/upload.jks
+```
+
+Back up `upload.jks` and its password offline. A lost key means every user must uninstall to update.
+
+## 3. One-time: GitHub secrets (Brian; each prompts for the value, nothing is echoed)
+
+```bash
+base64 -w0 ~/secrets/pixel-capsule/upload.jks | gh secret set CAPSULE_KEYSTORE_B64 -R bgachichio/pixel-capsule
+gh secret set CAPSULE_KEYSTORE_PASSWORD -R bgachichio/pixel-capsule
+gh secret set CAPSULE_KEY_ALIAS -R bgachichio/pixel-capsule
+gh secret set CAPSULE_KEY_PASSWORD -R bgachichio/pixel-capsule
+```
+
+In the repo settings, create the `release` environment and add yourself as a required reviewer, so no release builds without your click.
+
+## 4. One-time: Android developer verification
+
+Register a developer account (the free limited-distribution type covers personal sideloading), then register the package `org.gachichio.capsule` and the SHA-256 of the signing certificate:
+
+```bash
+keytool -list -v -keystore ~/secrets/pixel-capsule/upload.jks -alias capsule | grep SHA256
+```
+
+Until enforcement reaches Kenya, nothing changes; `adb install` stays exempt.
+
+## 5. Release
+
+```bash
+./gradlew testDebugUnitTest lintDebug          # local check first
+git tag v1.0.0 && git push origin v1.0.0       # the release workflow builds, signs and publishes
+```
+
+Approve the `release` environment run in GitHub. Success: a release with `pixel-capsule-v1.0.0.apk` and its `.sha256`.
+
+## 6. Install and verify on the Pixel 9 Pro
+
+USB debugging on, then:
+
+```bash
+adb install -r pixel-capsule-v1.0.0.apk
+adb shell wm size; adb shell wm density
+adb shell dumpsys window | grep -iE "cutout|statusBars" | head
+adb logcat -s Capsule | grep geometry
+```
+
+Success looks like: `Physical size: 1280x2856`; a top cutout rectangle; the app's own `geometry: measured:` line. Paste the readings into `docs/build-sheet.md` facts F12 and F13. Then run the on-device checks in `docs/build-sheet.md` M11 (each one is listed with what to do and what to see).
+
+## 7. Roll back
+
+Install the previous release's APK over the new one (`adb install -r -d old.apk` allows a downgrade over USB). Or uninstall: `adb uninstall org.gachichio.capsule`.
+
+## 8. Uninstall
+
+Settings, Apps, Pixel Capsule, Uninstall. The app writes only inside its own storage, so nothing remains.
+
+## Deploy log
+
+| Date | Version | Build s | Tests | Notes |
+|---|---|---|---|---|

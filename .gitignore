@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+# never commit signing material or env files
+*.jks
+*.keystore
+*.p12
+.env*
+!.env.example

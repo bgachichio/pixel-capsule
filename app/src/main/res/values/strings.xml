@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Pixel Capsule</string>
+    <string name="a11y_label">Pixel Capsule</string>
+    <string name="a11y_summary">Shows live activities in a capsule around the camera.</string>
+    <string name="a11y_description">Draws the capsule around the camera. It is told only which app is in front, so it can hide during fullscreen video, and it cannot read anything on your screen. Nothing leaves your phone: the app has no internet access.</string>
+    <string name="listener_label">Pixel Capsule live activities</string>
+    <string name="channel_running">Running now</string>
+    <string name="stop">Stop</string>
+    <string name="tile_label">Capsule</string>
+</resources>

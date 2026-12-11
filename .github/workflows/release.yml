@@ -1,0 +1,49 @@
+# Builds a signed APK when a version tag is pushed and attaches it, with its SHA-256, to a GitHub Release.
+# Only this workflow reads the signing secrets; it runs only on tags Brian pushes, never on pull requests.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions: {}
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release          # add a required reviewer on this environment in repo settings (DEPLOY.md)
+    permissions:
+      contents: write             # to create the release
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Test, then build the signed release
+        env:
+          KEYSTORE_B64: ${{ secrets.CAPSULE_KEYSTORE_B64 }}
+          CAPSULE_KEYSTORE_PASSWORD: ${{ secrets.CAPSULE_KEYSTORE_PASSWORD }}
+          CAPSULE_KEY_ALIAS: ${{ secrets.CAPSULE_KEY_ALIAS }}
+          CAPSULE_KEY_PASSWORD: ${{ secrets.CAPSULE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export CAPSULE_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$CAPSULE_KEYSTORE"
+          ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
+          rm -f "$CAPSULE_KEYSTORE"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/release/app-release.apk "pixel-capsule-${TAG}.apk"
+          sha256sum "pixel-capsule-${TAG}.apk" > "pixel-capsule-${TAG}.apk.sha256"
+          gh release create "$TAG" "pixel-capsule-${TAG}.apk" "pixel-capsule-${TAG}.apk.sha256" \
+            --title "Pixel Capsule ${TAG}" --notes-file CHANGELOG.md --verify-tag
