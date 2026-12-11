@@ -56,7 +56,7 @@ object NotificationMapper {
 
     /** Strip control characters and cap length: notification text is untrusted input (M7 row 3). */
     fun clean(s: String?, max: Int = 48): String =
-        (s ?: "").replace(Regex("""[\p{Cntrl}​-‏‪-‮⁦-⁩]"""), " ").trim().take(max)
+        (s ?: "").replace(Regex("[\\p{Cntrl}\u200B-\u200F\u202A-\u202E\u2066-\u2069]"), " ").trim().take(max)
 
     /**
      * Returns null for anything the capsule should not show. Media is skipped here because the media

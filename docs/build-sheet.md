@@ -58,7 +58,7 @@ Handover packet: [ ] at build
 | F13 | Status bar height and cutout box on the Pixel 9 Pro | unpublished; estimate 52 dp (Pixel 9, not Pro, measured 66 dp) and a 26 dp box; replaced by the adb reading in DEPLOY.md step 6 | expo PR report for Pixel 9; GSMArena gives no hole size | 2026-12-11 |
 | F14 | Android 17 Advanced Protection | turns off accessibility for apps without `isAccessibilityTool`; app does not claim it | Android 17 Advanced Protection notes | 2026-12-11 |
 | F15 | Android developer verification | enforced 2026-09-30 in 4 countries, global in 2027; `adb install` exempt | Android developer verification page | 2026-12-11 |
-| F16 | Codebase after rewrite and two reviews | 47 Kotlin files, 9 test files, 0 compiled; local commits a8a74af, 66403c2 | `~/projects/pixel-capsule` | 2026-12-11 |
+| F16 | Codebase after rewrite and two reviews | 47 Kotlin files, 10 test files, 0 compiled; local commits a8a74af to b7496dc (UI/UX review 968a7e7, red team 3 b7496dc) | `~/projects/pixel-capsule` | 2026-12-11 |
 
 **Legend**
 ```mermaid
@@ -292,5 +292,8 @@ flowchart TD
 | Capsule never covers clock, Wi-Fi, signal or battery at 80 to 130 % size | `GeometryTest` + mock-up check (39 of 39 clear) + phone screenshot | G2 | mock-up passed, phone not run |
 | Claude, Claude Duet, Gemini Live and ChatGPT show Listening and Speaking | live check on the Pixel with each app | G2 | not run |
 | Lock screen shows no private text | lock during navigation and a call | G0 | not run |
+| Outside tap, swipe up or 6 s idle folds the card; the card never switches activity under the thumb | on-device gesture test + `UiRulesTest` | G2 | unit tests written, not run |
+| TalkBack reaches Hide, Next and Close as actions | TalkBack walk-through on the Pixel | G2 | not run |
+| Animations off in Developer options makes the capsule still, live, with no restart | toggle the scale while an activity runs | G2 | not run |
 
-**Reads as:** eleven criteria, each tied to one test and one gate; none passes until its test has run on the Pixel or in CI. Source: critic §7, builder §6.1, 2026-12-11.
+**Reads as:** fourteen criteria, each tied to one test and one gate; none passes until its test has run on the Pixel or in CI. Source: critic §7, builder §6.1, 2026-12-11.

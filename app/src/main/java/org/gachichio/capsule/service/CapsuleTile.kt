@@ -9,6 +9,7 @@ class CapsuleTile : TileService() {
     // On the lock screen the launcher waits for unlock: Memo, Voice and pinned apps are not for whoever holds the phone (red team U2).
     override fun onClick() { if (isLocked) unlockAndRun { open() } else open() }
 
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated") // the Intent form runs only below API 34
     private fun open() {
         val i = Trampoline.intent(this, Trampoline.PANEL)
         if (Build.VERSION.SDK_INT >= 34) {

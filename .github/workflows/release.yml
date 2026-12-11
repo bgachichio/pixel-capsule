@@ -39,7 +39,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - name: Test, lint and build an unsigned release (no secrets in this job)
-        run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
+        run: ./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease
       - name: No INTERNET permission in the built APK
         run: |
           AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)

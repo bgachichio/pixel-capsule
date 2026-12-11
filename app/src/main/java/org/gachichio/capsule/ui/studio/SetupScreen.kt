@@ -37,7 +37,7 @@ fun readStatus(ctx: Context): Status {
         .split(':').any { it.equals(me, ignoreCase = true) }
     val listener = androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
     fun has(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
-    return Status(enabled, listener, has(Manifest.permission.POST_NOTIFICATIONS), has(Manifest.permission.RECORD_AUDIO), has(Manifest.permission.ACCESS_FINE_LOCATION))
+    return Status(enabled, listener, Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS), has(Manifest.permission.RECORD_AUDIO), has(Manifest.permission.ACCESS_FINE_LOCATION))
 }
 
 @Composable
@@ -78,7 +78,7 @@ fun SetupScreen() {
             FilledTonalButton(onClick = { showTestCapsule(scope) }, modifier = Modifier.padding(16.dp)) { Text("Show a test capsule") }
         }
         Section("Optional") {
-            StepRow(null, "Notifications", "For the Stop button while a memo or trip runs.", st.notif, "Allow") {
+            if (Build.VERSION.SDK_INT >= 33) StepRow(null, "Notifications", "For the Stop button while a memo or trip runs.", st.notif, "Allow") {
                 ask.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
             }
             StepRow(null, "Microphone", "Voice memos and voice commands. Off until you use them.", st.mic, "Allow") {

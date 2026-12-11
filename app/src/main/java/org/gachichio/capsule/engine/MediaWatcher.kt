@@ -69,7 +69,7 @@ class MediaWatcher(private val ctx: Context, private val listener: ComponentName
         val title = NotificationMapper.clean(md?.getString(MediaMetadata.METADATA_KEY_TITLE))
         val artist = NotificationMapper.clean(md?.getString(MediaMetadata.METADATA_KEY_ARTIST))
         val duration = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-        val pos = st?.position ?: 0L
+        val pos = st.position
         val bmp = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
         _art.value = if (bmp != null) _art.value + (pkg to scaled(bmp)) else _art.value - pkg
         ActivityBus.upsert(LiveActivity(

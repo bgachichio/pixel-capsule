@@ -20,7 +20,7 @@ gradle wrapper --gradle-version 9.3.1 --distribution-type bin
 Turn on dependency verification, read the diff, and commit the file (CI refuses to build without it):
 
 ```bash
-./gradlew --write-verification-metadata sha256 help testDebugUnitTest testReleaseUnitTest lintDebug lintRelease assembleDebug assembleRelease
+./gradlew --write-verification-metadata sha256 help testDebugUnitTest lintDebug lintRelease assembleDebug assembleRelease
 git add gradle/verification-metadata.xml gradle/wrapper/gradle-wrapper.jar
 ```
 
@@ -106,3 +106,4 @@ Settings, Apps, Pixel Capsule, Uninstall. The app writes only inside its own sto
 
 | Date | Version | Build s | Tests | Notes |
 |---|---|---|---|---|
+| 2026-12-11 | 0.1.0 debug | 30 (warm), ~180 cold | 57 of 57 pass; lint 0 errors | first local build; OOM at -Xmx3g with lint and two variants together, fixed with 2.5 GB heap and in-process Kotlin; not yet on the phone |

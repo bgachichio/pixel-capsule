@@ -27,6 +27,7 @@ import org.gachichio.capsule.service.TripService
 import java.util.concurrent.ConcurrentHashMap
 
 /** Wires watchers, settings and actions. Lives in the app process; started by the services Android binds. */
+@android.annotation.SuppressLint("StaticFieldLeak") // holds only the application context (set from ctx.applicationContext)
 object Engine {
     // Lazy so JVM unit tests can use Engine.visible without an Android main thread.
     val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
