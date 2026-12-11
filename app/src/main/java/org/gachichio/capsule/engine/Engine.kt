@@ -104,6 +104,8 @@ object Engine {
 
     /** Only offered when the source app gave us a real hang-up; otherwise the card would close on a live call (critic F12). */
     fun canHangUp(a: LiveActivity) = pending[a.key]?.hangUp != null
+    /** Our own activities (torch, memo, trip, media) always stop; a notification only if its app gave a Stop action. */
+    fun canStop(a: LiveActivity) = !a.key.startsWith("n:") || pending[a.key]?.stop != null
 
     /** The visible, ranked list the overlay draws. */
     fun visible(all: Map<String, LiveActivity>, s: CapsuleSettings, snooze: Map<String, Long> = snoozed.value,

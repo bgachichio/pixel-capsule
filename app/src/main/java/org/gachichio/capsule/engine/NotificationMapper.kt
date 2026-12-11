@@ -22,6 +22,12 @@ data class NotifFacts(
     val promoted: Boolean = false,  // Android 16+ promoted ongoing (system chip shows)
     val isMediaStyle: Boolean = false,
     val visibility: Int = 0,        // Notification.visibility; private unless the app says otherwise
+    // Android 17 MetricStyle (the Clock app's timer posts only this; title, text and chronometer are empty)
+    val metricLabel: String? = null,
+    val metricText: String? = null,            // a FixedText metric, value and unit
+    val metricTimerEndElapsedMs: Long? = null,  // a running timer reaches zero at this elapsedRealtime
+    val metricStopwatchStartElapsedMs: Long? = null,
+    val metricPausedMs: Long? = null,           // a paused timer or stopwatch: the time shown
 )
 
 object NotificationMapper {
@@ -74,9 +80,9 @@ object NotificationMapper {
         if (f.isMediaStyle || f.category == "transport") return null
         if (!f.ongoing) return null // the listener's default filter is "ongoing" (manifest); this matches it
 
-        val title = clean(f.title)
+        val title = clean(f.title).ifEmpty { clean(f.metricLabel) }
         val text = clean(f.text)
-        val chip = clean(f.shortCriticalText, 16)
+        val chip = clean(f.shortCriticalText, 16).ifEmpty { clean(f.metricText, 16) }
         val pct = if (f.progressMax > 0 && !f.indeterminate) (f.progress.toFloat() / f.progressMax).coerceIn(0f, 1f) else null
         val elapsedOfWhen = if (f.whenWallMs > 0) nowElapsedMs - (nowWallMs - f.whenWallMs) else null
         fun base(kind: Kind, trailing: String, actions: List<Action> = listOf(Action.OPEN)) = LiveActivity(
@@ -94,9 +100,14 @@ object NotificationMapper {
                 base(Kind.NAVIGATION, chip.ifEmpty { firstMatch(DISTANCE, title, text) })
             f.pkg in RIDE_PACKAGES || f.category == "location_sharing" ->
                 base(Kind.RIDE, chip.ifEmpty { firstMatch(MINUTES, title, text) })
-            f.pkg in CLOCK_PACKAGES || f.category == "stopwatch" || (f.chronometer && f.countDown) -> {
-                val a = base(Kind.TIMER, chip, listOf(Action.OPEN, Action.STOP))
-                if (f.chronometer && f.countDown) a.copy(countdownToElapsedMs = elapsedOfWhen)
+            f.metricTimerEndElapsedMs != null || f.metricStopwatchStartElapsedMs != null || f.metricPausedMs != null ||
+                f.pkg in CLOCK_PACKAGES || f.category == "stopwatch" || (f.chronometer && f.countDown) -> {
+                val a = base(Kind.TIMER, chip.ifEmpty { f.metricPausedMs?.let(::formatMmSs) ?: "" }, listOf(Action.OPEN, Action.STOP))
+                    .let { if (it.title.isEmpty()) it.copy(title = "Timer") else it }
+                if (f.metricTimerEndElapsedMs != null) a.copy(countdownToElapsedMs = f.metricTimerEndElapsedMs)
+                else if (f.metricStopwatchStartElapsedMs != null) a.copy(countUpFromElapsedMs = f.metricStopwatchStartElapsedMs)
+                else if (f.metricPausedMs != null) a
+                else if (f.chronometer && f.countDown) a.copy(countdownToElapsedMs = elapsedOfWhen)
                 else if (f.chronometer) a.copy(countUpFromElapsedMs = elapsedOfWhen) else a
             }
             pct != null || f.category == "progress" -> base(Kind.PROGRESS, chip.ifEmpty { pct?.let { "${(it * 100).toInt()}%" } ?: "" })

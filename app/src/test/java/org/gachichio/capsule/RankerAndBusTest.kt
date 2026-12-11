@@ -27,7 +27,7 @@ class RankerAndBusTest {
         ActivityBus.clearAll()
     }
     @Test fun formatting() {
-        assertEquals("4:59", formatMmSs(298_200)); assertEquals("1:00:00", formatMmSs(3_600_000)); assertEquals("0:00", formatMmSs(-5))
+        assertEquals("4:58", formatMmSs(298_200)); assertEquals("1:00:00", formatMmSs(3_600_000)); assertEquals("0:00", formatMmSs(-5))
     }
 }
 

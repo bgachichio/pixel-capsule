@@ -52,7 +52,7 @@ class ActivityListener : NotificationListenerService() {
             promoted = Build.VERSION.SDK_INT >= 36 && (n.flags and Notification.FLAG_PROMOTED_ONGOING) != 0,
             isMediaStyle = e.containsKey(Notification.EXTRA_MEDIA_SESSION),
             visibility = n.visibility,
-        )
+        ).let { if (Build.VERSION.SDK_INT >= 37) guarded("listener.metric") { withMetric(it, n) } ?: it else it }
         val a = NotificationMapper.map(facts, packageName, s.assistantPackages, s.showOtherOngoing,
             System.currentTimeMillis(), SystemElapsed.elapsedMs())
         if (a == null) { ActivityBus.remove("n:${sbn.key}"); Engine.pending.remove("n:${sbn.key}"); return }
@@ -63,6 +63,27 @@ class ActivityListener : NotificationListenerService() {
         )
         ActivityBus.upsert(a)
         Engine.refreshAssistant()
+    }
+
+    /** Android 17 MetricStyle: the critical metric, or the first, as a timer, stopwatch or text. */
+    @androidx.annotation.RequiresApi(37)
+    private fun withMetric(f: NotifFacts, n: Notification): NotifFacts {
+        val style = Notification.Builder.recoverBuilder(this, n).style as? Notification.MetricStyle ?: return f
+        val m = style.criticalMetric ?: style.metrics.firstOrNull() ?: return f
+        val label = m.label?.toString()
+        return when (val v = m.value) {
+            is Notification.Metric.TimeDifference -> {
+                val paused = v.pausedDuration?.toMillis()
+                val zero = v.zeroElapsedRealtime ?: v.zeroTime?.let { SystemElapsed.elapsedMs() - (System.currentTimeMillis() - it.toEpochMilli()) }
+                when {
+                    paused != null -> f.copy(metricLabel = label, metricPausedMs = paused)
+                    v.isTimer -> f.copy(metricLabel = label, metricTimerEndElapsedMs = zero)
+                    else -> f.copy(metricLabel = label, metricStopwatchStartElapsedMs = zero)
+                }
+            }
+            is Notification.Metric.FixedText -> f.copy(metricLabel = label, metricText = listOfNotNull(v.value, v.unit).joinToString(" "))
+            else -> f.copy(metricLabel = label)
+        }
     }
 
     private fun matches(a: Notification.Action, words: Regex) = words.containsMatchIn(a.title?.toString().orEmpty())

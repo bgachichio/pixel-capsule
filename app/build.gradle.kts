@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "org.gachichio.capsule"
-    compileSdk = 36
+    compileSdk = 37 // Android 17 APIs (Notification.MetricStyle) behind SDK_INT checks; target stays 36
 
     defaultConfig {
         applicationId = "org.gachichio.capsule"

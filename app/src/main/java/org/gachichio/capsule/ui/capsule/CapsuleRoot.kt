@@ -281,7 +281,7 @@ internal fun expandedHeight(a: LiveActivity, f: Float): Float {
 private fun panelHeight(f: Float) = 168f + 48f * f
 
 /** Hang up only when the app gave us one; Open is the header, not a button. */
-internal fun visibleActions(a: LiveActivity) = a.actions.filter { it != Action.OPEN && it != Action.CANCEL && (it != Action.HANG_UP || Engine.canHangUp(a)) }
+internal fun visibleActions(a: LiveActivity) = a.actions.filter { it != Action.OPEN && it != Action.CANCEL && (it != Action.HANG_UP || Engine.canHangUp(a)) && (it != Action.STOP || Engine.canStop(a)) }
 
 fun label(k: Kind) = when (k) {
     Kind.RECORDING -> "Recording"; Kind.ASSISTANT -> "Assistant"; Kind.CALL -> "Call"; Kind.VOICE_COMMAND -> "Voice"

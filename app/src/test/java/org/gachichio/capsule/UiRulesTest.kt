@@ -16,6 +16,11 @@ class UiRulesTest {
 
     @Test fun hangUpHiddenWithoutARealOne() = assertEquals(emptyList<Action>(), visibleActions(call))
 
+    /** Clock's Android 17 timer has Pause and +1:00 but no Stop (seen on the Pixel 2026-12-11): no dead Stop button. */
+    @Test fun stopHiddenWithoutARealOne() = assertFalse(Action.STOP in visibleActions(
+        org.gachichio.capsule.model.LiveActivity("n:clock", org.gachichio.capsule.model.Kind.TIMER, "com.google.android.deskclock", "Timer",
+            actions = listOf(Action.OPEN, Action.STOP))))
+
     @Test fun openIsTheHeaderNotAButton() = assertFalse(Action.OPEN in visibleActions(song))
 
     @Test fun cardGrowsWithTextButCapsAt130Percent() {

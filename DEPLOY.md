@@ -108,3 +108,4 @@ Settings, Apps, Pixel Capsule, Uninstall. The app writes only inside its own sto
 |---|---|---|---|---|
 | 2026-12-11 | 0.1.0 debug | 30 (warm), ~180 cold | 57 of 57 pass; lint 0 errors | first local build; OOM at -Xmx3g with lint and two variants together, fixed with 2.5 GB heap and in-process Kotlin; not yet on the phone |
 | 2026-12-11 | 0.1.0 debug | 61 | 58 of 58 pass | installed on Pixel 9 Pro (Android 17, API 37) over adb; cutout read from the path (98x98 px at 591,53), not the 0-204 px box; starts with no crash |
+| 2026-12-11 | 0.1.0 release (debug key) | ~290 | 61 of 61; lint 0 errors | Android 17 MetricStyle timers read; dead Stop hidden; countdown floors like Android; 41 MB PSS |

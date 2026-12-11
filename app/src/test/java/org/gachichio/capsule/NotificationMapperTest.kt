@@ -38,4 +38,19 @@ class NotificationMapperTest {
         assertFalse(a.title.any { it.isISOControl() || it == '‮' })
     }
     @Test fun lengthCapped() = assertTrue(map(f("com.google.android.dialer", "call", "x".repeat(500)))!!.title.length <= 48)
+
+    /** Android 17 Clock posts its timer as MetricStyle with no title, text or chronometer (seen on the Pixel 2026-12-11). */
+    @Test fun android17MetricTimerCountsDown() {
+        val f = NotifFacts(key = "k", pkg = "com.google.android.deskclock", ongoing = true, category = null,
+            title = null, text = null, shortCriticalText = null, metricTimerEndElapsedMs = 90_000L)
+        val a = NotificationMapper.map(f, "me", emptySet(), false, 0L, 10_000L)!!
+        assertEquals(Kind.TIMER, a.kind); assertEquals(90_000L, a.countdownToElapsedMs); assertEquals("Timer", a.title)
+    }
+
+    @Test fun pausedMetricTimerShowsTimeLeft() {
+        val f = NotifFacts(key = "k", pkg = "com.example", ongoing = true, category = null,
+            title = null, text = null, shortCriticalText = null, metricLabel = "Pasta", metricPausedMs = 245_000L)
+        val a = NotificationMapper.map(f, "me", emptySet(), false, 0L, 0L)!!
+        assertEquals("4:05", a.trailing); assertEquals("Pasta", a.title); assertEquals(null, a.countdownToElapsedMs)
+    }
 }
