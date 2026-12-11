@@ -170,9 +170,10 @@ fun CapsuleRoot(
     }
     fun expand() { if (primary != null && !locked) { selectedKey = primary.key; haptic(HapticFeedbackConstants.LONG_PRESS); mode = Mode.EXPANDED } }
     fun tapCompact() {
-        val undo = bloom?.undoKey
+        val b = bloom
+        val undo = b?.undoKey
         when {
-            showBloom && undo != null -> { Engine.unsnooze(undo); ActivityBus.clearBloom(bloom!!) }
+            showBloom && b != null && undo != null -> { Engine.unsnooze(undo); ActivityBus.clearBloom(b) }
             locked -> lockedNudge()
             else -> primary?.let { Engine.perform(ctx, it, Action.OPEN) }
         }

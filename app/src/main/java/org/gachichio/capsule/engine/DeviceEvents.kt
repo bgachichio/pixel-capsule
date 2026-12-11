@@ -95,9 +95,7 @@ class DeviceEvents(private val ctx: Context, private val clock: Clock = SystemEl
     }
 
     private fun bloom(k: BloomKind, label: String) {
-        val b = Bloom(k, label, clock.elapsedMs())
-        ActivityBus.bloom(b)
-        main.postDelayed({ ActivityBus.clearBloom(b) }, 2000)
+        Engine.flash(Bloom(k, label, clock.elapsedMs()))
     }
 
     companion object {

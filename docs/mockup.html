@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Pixel Capsule: mock-up v3, to scale, for sign-off</title>
+<style>
+:root{
+  --bg:#f6f5f2; --ink:#1b1a18; --ink2:#55524c; --line:#d9d4cc; --panel:#ffffff;
+  --seed:#5b5bd6; --seed-c:#e3e3ff; --on-seed-c:#14145a; --ok:#1f7a4d; --bad:#c62828;
+  --ease:cubic-bezier(.32,.72,0,1);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121211;--ink:#efece6;--ink2:#b3ada4;--line:#34322e;--panel:#1b1a18;--seed-c:#2a2a6e;--on-seed-c:#e3e3ff;--ok:#6fd39e;--bad:#ff8a80}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 Inter,"Roboto Flex",system-ui,sans-serif}
+main{max-width:76rem;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+h1{font-size:clamp(1.4rem,3.6vw,1.9rem);line-height:1.25;margin:0 0 .5rem}
+h2{font-size:1.2rem;margin:3.5rem 0 1rem}
+p.lead{max-width:46rem;color:var(--ink2);margin:0}
+.note{font-size:.85rem;color:var(--ink2);max-width:42rem}
+.est{display:inline-block;font-size:.72rem;font-weight:600;padding:.1rem .5rem;border-radius:999px;background:#fff1d6;color:#7a4b00;vertical-align:middle}
+@media (prefers-color-scheme:dark){.est{background:#4a3500;color:#ffd98a}}
+.stage{display:flex;gap:2.5rem;flex-wrap:wrap;align-items:flex-start;margin-top:2rem}
+
+/* ---------- phone: built in dp, 1 CSS px = 1 dp before scaling ---------- */
+.frame{flex:none;padding:12px;border-radius:58px;background:#0b0b0c;box-shadow:0 1px 3px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.2)}
+.fit{overflow:hidden;border-radius:46px}
+.screen{position:relative;width:427px;height:952px;transform-origin:top left;background:linear-gradient(180deg,#26305a 0%,#5a4b8a 45%,#c9a0c8 100%);overflow:hidden}
+.sb{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:#fff;font:500 14px/1 Inter,system-ui,sans-serif}
+.sb .l,.sb .r{display:flex;align-items:center;gap:7px;height:100%}
+.sb .clock{font-weight:500;letter-spacing:.01em}
+.ni{width:14px;height:14px;border-radius:3px;background:rgba(255,255,255,.85)}
+.chip{display:none;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:11px;background:#0a84ff;color:#fff;font:600 12px/1 Inter,system-ui,sans-serif;max-width:96px;white-space:nowrap}
+.sb svg{display:block}
+.hole{position:absolute;border-radius:50%;background:#000;box-shadow:inset 0 0 0 2px #151518}
+.hole::after{content:"";position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle at 35% 35%,#2b3a5a,#05070c 70%)}
+.zone{position:absolute;outline:1px dashed rgba(255,255,255,.55);pointer-events:none;display:none}
+.showzones .zone{display:block}
+.home{position:absolute;left:24px;right:24px;top:120px;color:#fff}
+.home .big{font:300 64px/1 Inter,system-ui,sans-serif}
+.home .date{opacity:.85;margin-top:6px}
+.dock{position:absolute;left:28px;right:28px;bottom:40px;display:flex;justify-content:space-between}
+.dock i{width:58px;height:58px;border-radius:18px;background:rgba(255,255,255,.2)}
+
+/* ---------- capsule ---------- */
+.cap{position:absolute;background:#000;color:#fff;overflow:hidden;cursor:pointer;
+  --spring:cubic-bezier(.2,0,0,1); --dur:.3s;
+  transition:left var(--dur) var(--spring),top var(--dur) var(--spring),width var(--dur) var(--spring),height var(--dur) var(--spring),border-radius var(--dur) var(--spring),opacity .09s linear .2s,transform .04s;
+  font:600 12px/1 Inter,system-ui,sans-serif;opacity:0;pointer-events:none;z-index:5}
+.cap.on{opacity:1;pointer-events:auto;transition-delay:0s,0s,0s,0s,0s,0s,0s}
+/* expand: a small visible overshoot (app: damping 0.74, stiffness 280); collapse: fast, no overshoot (0.9, 520) */
+.cap.big,.cap.pan{--spring:cubic-bezier(.34,1.32,.64,1);--dur:.46s}
+.cap .row,.cap .exp{transition:opacity .2s ease .11s,transform .24s ease .11s}
+.cap.big .row,.cap.pan .row,.cap:not(.big):not(.pan) .exp{opacity:0;transform:scale(.94);transition:opacity .09s,transform .09s}
+.cap.shake{animation:shake .16s linear}@keyframes shake{25%{transform:translateX(3px)}50%{transform:translateX(-3px)}75%{transform:translateX(2px)}}
+.tnum{font-variant-numeric:tabular-nums}
+.cap .row{position:absolute;inset:0;display:flex;align-items:center;padding:0 7px}
+.cap .lz,.cap .rz{flex:1;display:flex;align-items:center;min-width:0}
+.cap .rz{justify-content:flex-end;white-space:nowrap}
+.mark{width:20px;height:20px;border-radius:6px;flex:none}
+.dot{width:12px;height:12px;border-radius:50%}
+/* a breathing glow, not a spinner: 1.0 to 1.08 over 1.6 s */
+.orb{width:20px;height:20px;border-radius:50%;background:conic-gradient(var(--a),#0a84ff,#ff375f,var(--a));position:relative;animation:breath 1.6s ease-in-out infinite alternate}
+.orb::after{content:"";position:absolute;inset:5.5px;border-radius:50%;background:#000}
+@keyframes breath{to{transform:scale(1.08)}}
+.pulse{animation:pl .8s ease-in-out infinite alternate}@keyframes pl{to{opacity:.35}}
+.wave{display:flex;gap:2px;align-items:center;height:14px}
+.wave b{display:block;width:3px;border-radius:2px;background:var(--a);animation:w 1s ease-in-out infinite}
+.wave b:nth-child(2){animation-delay:.15s}.wave b:nth-child(3){animation-delay:.3s}.wave b:nth-child(4){animation-delay:.45s}.wave b:nth-child(5){animation-delay:.6s}
+@keyframes w{0%,100%{height:5px}50%{height:14px}}
+.ring{position:absolute;inset:0;pointer-events:none}
+.sat{position:absolute;z-index:5;border-radius:50%;background:#000;display:grid;place-items:center;transform-origin:0 50%;transform:scale(.4);opacity:0;
+  transition:transform .38s cubic-bezier(.34,1.4,.64,1),opacity .2s}
+.sat.on{transform:scale(1);opacity:1}
+.exp{position:absolute;left:0;top:0;padding:14px 18px;display:flex;flex-direction:column;box-sizing:border-box}
+.cap.big .ring,.cap.pan .ring{display:none}
+.exp .hd{display:flex;align-items:center;gap:12px}
+.exp .hd{cursor:pointer;border-radius:16px}
+.exp .art{width:44px;height:44px;border-radius:11px;flex:none}.exp .art.lg{width:56px;height:56px;border-radius:14px}
+.exp .from{font:400 11px/1.3 Inter,system-ui,sans-serif;opacity:.55}
+.exp .t{font:600 15px/1.25 Inter,system-ui,sans-serif}.exp .s{font:400 13px/1.3 Inter,system-ui,sans-serif;opacity:.62}
+.exp .bar{height:4px;border-radius:2px;background:rgba(255,255,255,.18);margin-top:12px;overflow:hidden}
+.exp .bar i{display:block;height:100%;background:var(--a)}
+.exp .btns{margin-top:auto;display:flex;justify-content:center;gap:24px;align-items:center}
+.exp .btns span{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:16px}
+.exp .btns .pri{width:56px;height:56px;background:#fff;color:#000;font-size:18px}
+.exp .btns .q{background:rgba(255,255,255,.14);width:52px;height:52px}
+.exp .btns .end{width:56px;height:56px;background:#ff453a}
+.pins{display:flex;gap:12px;justify-content:center;min-height:48px;flex-wrap:wrap}.pins i{width:48px;height:48px;border-radius:12px;display:block}
+.pacts{margin-top:auto;display:flex;justify-content:space-evenly;align-items:flex-end;text-align:center;font:400 11px/1.3 Inter,system-ui,sans-serif;color:rgba(255,255,255,.8)}
+.pacts span{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;margin:0 auto 4px;font-size:16px}
+.pacts .hero span{width:56px;height:56px;background:rgba(191,90,242,.18)}
+@media (prefers-reduced-motion:reduce){.cap,.sat,.cap .row,.cap .exp{transition:none}.orb,.wave b,.pulse,.cap.shake{animation:none}}
+
+/* ---------- side panel ---------- */
+.side{flex:1;min-width:19rem}
+.grp{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0 1rem}
+.grp button{min-height:2.5rem;padding:0 .95rem;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 .85rem/1 Inter,system-ui,sans-serif;cursor:pointer}
+.grp button[aria-pressed=true]{background:var(--seed);color:#fff;border-color:var(--seed)}
+.grp button:focus-visible,input:focus-visible{outline:2px solid var(--seed);outline-offset:2px}
+label.sl{display:block;font-size:.85rem;color:var(--ink2);margin-top:.6rem}
+label.sl input{width:100%}
+.check{margin-top:1rem;padding:.75rem 1rem;border-radius:16px;border:1px solid var(--line);background:var(--panel);font-size:.9rem}
+.check b.ok{color:var(--ok)}.check b.bad{color:var(--bad)}
+dl.spec{display:grid;grid-template-columns:auto 1fr;gap:.3rem 1rem;font-size:.85rem;margin:.75rem 0 0}
+dl.spec dt{color:var(--ink2)}dl.spec dd{margin:0}
+
+/* ---------- wireframes ---------- */
+.wfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(15.5rem,1fr));gap:1.25rem}
+.wf{background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:1rem 1rem 3.2rem;min-height:520px;position:relative;font-size:.86rem}
+.wf h3{font-size:1rem;margin:.2rem 0 .8rem;display:flex;align-items:center;gap:.6rem}
+.nav{position:absolute;left:0;right:0;bottom:0;height:3.2rem;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font-size:.68rem;color:var(--ink2)}
+.nav span{display:grid;justify-items:center;gap:2px}.nav b{width:44px;height:22px;border-radius:999px;display:grid;place-items:center;font-size:.8rem}
+.nav .on{color:var(--ink)}.nav .on b{background:var(--seed-c);color:var(--on-seed-c)}
+.wf .signoff{bottom:4rem}
+.it{display:flex;align-items:center;gap:.7rem;padding:.55rem 0;border-top:1px solid var(--line)}
+.it .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.72rem;font-weight:600;background:var(--seed-c);color:var(--on-seed-c);flex:none}
+.it .n.done{background:var(--ok);color:#fff}
+.it small{display:block;color:var(--ink2);font-size:.76rem;line-height:1.35}
+.tg{margin-left:auto;width:40px;height:24px;border-radius:999px;background:var(--seed);position:relative;flex:none}
+.tg::after{content:"";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.tg.off{background:var(--line)}.tg.off::after{left:3px;right:auto}
+.btn{margin-left:auto;padding:.35rem .8rem;border-radius:999px;background:var(--seed-c);color:var(--on-seed-c);font-weight:500;font-size:.78rem;flex:none}
+.warn{margin-top:.8rem;padding:.7rem;border-radius:14px;background:#fff1d6;color:#5a3a00;font-size:.78rem}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a00;color:#ffe2a6}}
+.signoff{position:absolute;left:0;right:0;bottom:1rem;text-align:center;font-size:.75rem;color:var(--ink2)}
+.signoff a{color:var(--seed);font-weight:500;text-decoration:none}
+.sheet{margin-top:.8rem;border-radius:20px;background:var(--bg);padding:.75rem}
+.sheet .o{display:flex;gap:.6rem;align-items:center;padding:.45rem 0}
+.sheet .o code{font-size:.66rem;word-break:break-all}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+td,th{border-top:1px solid var(--line);padding:.55rem .5rem;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--ink2);font-size:.8rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Pixel Capsule, mock-up v3: drawn to the Pixel 9 Pro's scale</h1>
+<p class="lead">The phone below is 427 by 952 dp, the Pixel 9 Pro's screen (1280 by 2856 px at density 3.0). The capsule is placed by the same formula the app uses (<code>Geometry.kt</code>). Two numbers are not published anywhere I could find, so they are sliders marked <span class="est">estimate</span>: the status bar height and the camera hole. The app does not use these estimates; it reads both from the phone when it starts. After the first install, the adb reading in DEPLOY.md replaces them here too.</p>
+<p class="lead"><b>New in v3</b>, from the design and critic reviews: the capsule grows out of the camera and shrinks back into it; the card overshoots a little on the way out and settles fast on the way back; its content fades in after the shape starts moving. The card folds away when you tap outside it or after 6 seconds. Swipe up hides with an undo, swipe down opens notifications, and a tap on the locked phone shakes and says Unlock. Music has one big Play/Pause; the card's top row opens the app. The launcher puts voice in the middle.</p>
+
+<div class="stage">
+  <div class="frame"><div class="fit" id="fit"><div class="screen" id="screen">
+    <div class="sb" id="sb">
+      <div class="l"><span class="clock" id="clk">12:45</span><span class="chip" id="chip">● 12 min</span><span class="ni"></span><span class="ni"></span></div>
+      <div class="r">
+        <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M8 13 0 4a11 11 0 0 1 16 0z" fill="#fff"/></svg>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M13 1v12H1z" fill="#fff"/></svg>
+        <span style="font-size:13px">87%</span>
+        <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><rect x="1" y="2" width="8" height="13" rx="2" fill="none" stroke="#fff"/><rect x="2.5" y="5" width="5" height="8.5" rx="1" fill="#fff"/><rect x="3.5" y="0" width="3" height="2" fill="#fff"/></svg>
+      </div>
+    </div>
+    <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
+    <div class="hole" id="hole"></div>
+    <div class="cap" id="cap" role="button" tabindex="0" aria-label="Capsule">
+      <svg class="ring" id="ring" aria-hidden="true"><rect id="ringr" fill="none" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <div class="row"><div class="lz" id="lz"></div><div style="flex:none" id="gap"></div><div class="rz" id="rz"></div></div>
+      <div class="exp" id="exp"></div>
+    </div>
+    <div class="sat" id="sat"></div>
+    <div class="home"><div class="big">12:45</div><div class="date">Thursday, 11 December</div></div>
+    <div class="dock"><i></i><i></i><i></i><i></i><i></i></div>
+  </div></div></div>
+
+  <div class="side">
+    <strong>Scenario</strong>
+    <div class="grp" id="scen"></div>
+    <strong>Gesture</strong>
+    <div class="grp"><button id="hold">Hold (expand)</button><button id="outside">Tap outside</button><button id="swipe">Swipe sideways</button><button id="up">Swipe up (hide, undo)</button><button id="down">Swipe down</button><button id="lock" aria-pressed="false">Locked phone</button></div>
+    <strong>View</strong>
+    <div class="grp"><button id="actual" aria-pressed="false">Actual size</button><button id="zones" aria-pressed="false">Show icon zones</button></div>
+    <label class="sl">Status bar height <span class="est">estimate</span>: <b id="sbv"></b> dp
+      <input type="range" id="sbh" min="24" max="72" step="1" value="52"></label>
+    <label class="sl">Camera cutout box <span class="est">estimate</span>: <b id="hv"></b> dp
+      <input type="range" id="hs" min="18" max="36" step="1" value="26"></label>
+    <label class="sl">Size (the app's Look and feel slider): <b id="kv"></b>%
+      <input type="range" id="ks" min="80" max="130" step="5" value="100"></label>
+    <div class="check" id="check" aria-live="polite"></div>
+    <dl class="spec" id="spec"></dl>
+    <p class="note">Why 52 and 66: Android's own default status bar is about 24 to 52 dp, and a developer report measured 66 dp on the Pixel 9 (not Pro). The Pixel 9 Pro figure is unpublished. The app places the capsule from the phone's real cutout, so it fits either way.</p>
+  </div>
+</div>
+
+<h2>How the capsule shares the status bar</h2>
+<table>
+<tr><th>Status-bar item</th><th>Where Android puts it</th><th>What the capsule does</th></tr>
+<tr><td>Clock</td><td>Far left</td><td>Never covered: 64 dp is kept clear on the left for the clock (the check above turns red if it would touch)</td></tr>
+<tr><td>Battery, Wi-Fi, mobile signal</td><td>Far right</td><td>Never covered: 112 dp is kept clear on the right <span class="est">estimate</span>; the Size slider shrinks the capsule if your phone needs more</td></tr>
+<tr><td>Notification icons</td><td>Left, after the clock</td><td>May be covered while an activity runs, as on iPhone; they show again when it ends or you swipe it up</td></tr>
+<tr><td>Ringer mode, Bluetooth, alarm, DND icons</td><td>Right, before Wi-Fi</td><td>May be covered while an activity runs; a ringer change also blooms in the capsule for 2 s</td></tr>
+<tr><td>Android 16 Live Update chip (96 dp max)</td><td>Beside the clock</td><td>The capsule moves right of the camera so the chip stays visible (scenario "Live Update chip")</td></tr>
+<tr><td>Notification shade pulled down</td><td>Full screen</td><td>An open card folds away; the capsule stays, as on iPhone. Swiping down on the capsule itself opens the shade</td></tr>
+<tr><td>Landscape: video and games</td><td></td><td>Capsule hides (a Look setting), except during a call</td></tr>
+</table>
+
+<h2>Companion app: wireframes</h2>
+<p class="note">One bottom bar with icons, no drawer. Light or dark follows Android; colours follow your wallpaper. Once set up, the app opens on Activities.</p>
+<div class="wfs">
+  <div class="wf"><h3>Set up</h3>
+    <p class="note" style="margin:0">Two steps, once</p>
+    <div class="it"><span class="n done">✓</span><div>Turn on the capsule<small>Accessibility. Draws around the camera; cannot read the screen.</small></div></div>
+    <div class="it"><span class="n">2</span><div>Show live activities<small>Notification access. Nothing saved or sent.</small></div><span class="btn">Open</span></div>
+    <p class="note" style="margin:.6rem 0 .2rem">Try it</p>
+    <div class="it"><div>A 15-second timer appears around the camera<small>Hold to expand, swipe up to hide</small></div><span class="btn">Show</span></div>
+    <p class="note" style="margin:.6rem 0 .2rem">Optional</p>
+    <div class="it"><span class="n">•</span><div>Microphone<small>Memos and voice, only when used</small></div><span class="btn">Allow</span></div>
+    <div class="it"><span class="n">•</span><div>Quick Settings tile<small>Opens the launcher</small></div><span class="btn">Add</span></div>
+    <div class="warn"><b>If Android says "Restricted setting"</b> on step 1: App info, ⋮, Allow restricted settings, then try again. A row with the button appears only then.</div>
+    <div class="nav"><span class="on"><b>✓</b>Set up</span><span class=""><b>☰</b>Activities</span><span class=""><b>✎</b>Look</span><span class=""><b>ⓘ</b>About</span></div>
+  </div>
+  <div class="wf"><h3>Activities</h3>
+    <div class="it"><div>Microphone in use<small>Beside Android's own privacy dot</small></div><span class="tg"></span></div>
+    <div class="it"><div>Trip speed<small>GPS speed and distance</small></div><span class="tg off"></span></div>
+    <p class="note" style="margin:.6rem 0 .2rem"><b>Voice memos</b></p>
+    <div class="it"><div>11 Dec, 15:30<small>1:24</small></div><span style="margin-left:auto;font-size:.74rem">Play · Share · Delete</span></div>
+    <p class="note" style="margin:.6rem 0 .2rem"><b>AI assistants</b></p>
+    <div class="it"><div>Claude</div><span class="tg"></span></div>
+    <div class="it"><div>Gemini</div><span class="tg"></span></div>
+    <p class="note" style="margin:.6rem 0 .2rem"><b>Apps</b>: 2 of 6 pinned</p>
+    <div class="it"><div>Spotify</div><span class="btn">Pinned</span><span class="tg"></span></div>
+    <div class="nav"><span class=""><b>✓</b>Set up</span><span class="on"><b>☰</b>Activities</span><span class=""><b>✎</b>Look</span><span class=""><b>ⓘ</b>About</span></div>
+  </div>
+  <div class="wf"><h3>Look and feel</h3>
+    <p class="note" style="margin:0"><b>Gestures</b></p>
+    <div class="it"><div>Tap</div><small style="margin-left:auto">Open the app</small></div>
+    <div class="it"><div>Hold</div><small style="margin-left:auto">Expand</small></div>
+    <div class="it"><div>Swipe up</div><small style="margin-left:auto">Hide 10 min, undo</small></div>
+    <div class="it"><div>Swipe down</div><small style="margin-left:auto">Notifications</small></div>
+    <div class="it"><div>Haptics</div><span class="tg"></span></div>
+    <div class="it"><div>Hide in landscape<small>Calls always show</small></div><span class="tg"></span></div>
+    <p class="note" style="margin-top:.6rem"><b>Fit to your camera</b>: the capsule moves while you drag</p>
+    <p class="note">Left–right +0 · Up–down +0 · Size 100%</p>
+    <div class="nav"><span class=""><b>✓</b>Set up</span><span class=""><b>☰</b>Activities</span><span class="on"><b>✎</b>Look</span><span class=""><b>ⓘ</b>About</span></div>
+  </div>
+  <div class="wf"><h3>About</h3>
+    <p class="note">Pixel Capsule 1.0.0. Free and open source, no ads, no account.</p>
+    <div class="it"><div>Diagnostics<small>No problems logged</small></div><span class="btn">Copy</span></div>
+    <div class="it"><div>Source code<small>github.com/bgachichio/pixel-capsule</small></div><span class="btn">Open</span></div>
+    <div style="text-align:center;margin-top:1rem"><span class="btn" style="margin:0">☕ Support</span></div>
+    <div class="sheet" aria-label="Support sheet preview">
+      <div class="o">💳 <div>Card or M-Pesa<small style="display:block;color:var(--ink2)">Opens Paystack in your browser</small></div></div>
+      <div class="o">⚡ <div>Bitcoin, Lightning<br><code>gachichio@walletofsatoshi.com</code></div></div>
+      <div class="o">₿ <div>Bitcoin, on-chain (Taproot)<small style="display:block;color:var(--ink2)">Any Bitcoin wallet</small><code>bc1ptrd8ykgu046nkwjml4kvtke0vz6ga0cmhccmgkpspwuswrasjspqq6yfu6</code></div></div>
+    </div>
+    <div class="signoff">Made with ❤️ by <a href="https://x.com/b_gachichio" target="_blank" rel="noopener noreferrer">Brian Gachichio</a></div>
+    <div class="nav"><span class=""><b>✓</b>Set up</span><span class=""><b>☰</b>Activities</span><span class=""><b>✎</b>Look</span><span class="on"><b>ⓘ</b>About</span></div>
+  </div>
+</div>
+
+<h2>Decisions for sign-off</h2>
+<table>
+<tr><th>#</th><th>Decision</th><th>Proposed</th></tr>
+<tr><td>1</td><td>Engine</td><td>Accessibility overlay plus mirroring (your choice). Fallback under Android 17 Advanced Protection: no capsule, told plainly in Set up</td></tr>
+<tr><td>2</td><td>Geometry</td><td>Read from the phone at run time; estimates appear only in this mock-up and the tests</td></tr>
+<tr><td>3</td><td>AI assistants</td><td>Listening, Speaking or Live; named only when certain; verify Gemini Live, Claude and Claude Duet on the phone</td></tr>
+<tr><td>4</td><td>Capsule colour</td><td>Always black, to read as the camera; colour only in each activity's accent</td></tr>
+<tr><td>5</td><td>Companion app colour</td><td>Material You from your wallpaper; indigo in this mock-up</td></tr>
+<tr><td>6</td><td>Repo</td><td>Public, github.com/bgachichio/pixel-capsule, MIT, signed APK releases from a tag, your click required for each release</td></tr>
+<tr><td>8</td><td>Removed for simplicity</td><td>The Lighting and Text size settings (Android's own apply), the navigation drawer, the launcher's Close button and the never-wired "hide over YouTube" list</td></tr>
+<tr><td>9</td><td>Motion</td><td>Springs in the app: expand 0.74 damping / 280 stiffness, collapse 0.9 / 520, small moves 0.7 / 380. Content fades out in 90 ms and in over 200 ms after 110 ms. With Android's animations off, everything snaps</td></tr>
+<tr><td>7</td><td>Name</td><td>"Pixel Capsule" in the app; Google's Pixel trademark makes "Capsule for Pixel" the safer repo and app name if you plan to share it widely</td></tr>
+</table>
+</main>
+
+<script>
+(() => {
+  const W = 427, PAD = 5, SIDE = 64, LRES = 64, RRES = 112;
+  const $ = id => document.getElementById(id);
+  const S = {
+    music:{k:'#ff375f',name:'Now playing',lz:'art',rz:'wave',title:'Sauti Sol, "Melanin"',sub:'Midnight Train',from:'Spotify',p:.42,btn:['prev','pause','next']},
+    call:{k:'#30d158',name:'Call',lz:'call',rz:'12:07',title:'Mum',sub:'Mobile',from:'Phone',btn:['end']},
+    claudeL:{k:'#bf5af2',name:'Claude, listening',lz:'orb',rz:'Listening',title:'Listening',sub:'',from:'Claude',btn:[]},
+    geminiS:{k:'#bf5af2',name:'Gemini Live, speaking',lz:'orb',rz:'Speaking',title:'Speaking',sub:'',from:'Gemini',btn:['end']},
+    mic:{k:'#ff9f0a',name:'Mic in use (unknown app)',lz:'pulse',rz:'Mic',title:'Microphone in use',sub:'Android does not say which app',btn:[]},
+    nav:{k:'#0a84ff',name:'Maps',lz:'dot',rz:'200 m',title:'Turn left onto Ngong Rd',sub:'14 min',from:'Google Maps',btn:[]},
+    ride:{k:'#ffb020',name:'Ride',lz:'dot',rz:'3 min',title:'Your driver is 3 min away',sub:'Toyota Axio KDA 123X',from:'Uber',p:.7,btn:[]},
+    timer:{k:'#ff9f0a',name:'Timer',lz:'dot',rz:'4:59',title:'Timer',sub:'',from:'Clock',p:.83,btn:['stop']},
+    memo:{k:'#ff453a',name:'Voice memo',lz:'pulse',rz:'0:42',title:'Voice memo',sub:'',btn:['stop']},
+    trip:{k:'#64d2ff',name:'Trip',lz:'dot',rz:'42 km/h',title:'Trip',sub:'3.4 km',btn:['stop']},
+    charge:{k:'#7ee04a',name:'Charging bloom',lz:'dot',rz:'87%',bloom:true},
+    split:{k:'#ff375f',name:'Two at once',lz:'art',rz:'wave',title:'Sauti Sol, "Melanin"',sub:'Midnight Train',from:'Spotify',second:'#ff9f0a',p:.42,btn:['prev','pause','next']},
+    chip:{k:'#0a84ff',name:'Live Update chip',lz:'dot',rz:'200 m',title:'Turn left',sub:'',from:'Google Maps',rightOnly:true,btn:[]},
+    panel:{k:'#bf5af2',name:'Launcher (tile)',panel:true},
+  };
+  const PHONE='<svg width="12" height="12" viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z" fill="#000"/></svg>';
+  const GL={prev:'⏮',pause:'<b style="letter-spacing:2px;font-size:15px">❚❚</b>',next:'⏭',stop:'■',end:'—'};
+  let cur='music', big=false, hidden=false, actual=false, locked=false, bloomTxt=null, idleT=null, bloomT=null;
+  const scen=$('scen');
+  for (const [id,s] of Object.entries(S)) {
+    const b=document.createElement('button'); b.textContent=s.name; b.dataset.id=id;
+    b.onclick=()=>{cur=id;big=!!s.panel;hidden=false;bloomTxt=null;draw();armIdle()}; scen.appendChild(b);
+  }
+  function geo(){
+    const sb=+$('sbh').value, hs=+$('hs').value, k=+$('ks').value/100;
+    const cx=W/2, cy=sb/2, top=cy-hs/2, bot=cy+hs/2, left=cx-hs/2, right=cx+hs/2;
+    const h=(hs+2*PAD)*k, side=Math.max(h/2, Math.min(SIDE*k, left-LRES-PAD, W-RRES-right-PAD));
+    return {sb,hs,k,cx,cy,top,bot,left,right,h,side};
+  }
+  function lmark(s){
+    if(s.lz==='art')return '<div class="mark" style="background:linear-gradient(135deg,#f6a,#a5f)"></div>';
+    if(s.lz==='orb')return '<div class="orb" style="--a:'+s.k+'"></div>';
+    if(s.lz==='pulse')return '<div class="dot pulse" style="background:'+s.k+'"></div>';
+    if(s.lz==='call')return '<div class="dot" style="width:20px;height:20px;background:'+s.k+';display:grid;place-items:center">'+PHONE+'</div>';
+    return '<div class="dot" style="background:'+s.k+'"></div>';
+  }
+  function rmark(s){ if(bloomTxt) return '<span style="color:#aeaeb2">'+bloomTxt+'</span>';
+    return s.rz==='wave' ? '<div class="wave" style="--a:'+s.k+'"><b></b><b></b><b></b><b></b><b></b></div>' : '<span class="tnum" style="color:'+s.k+'">'+(locked&&!/\d/.test(s.rz)?'':s.rz)+'</span>'; }
+  function armIdle(){ clearTimeout(idleT); if(big) idleT=setTimeout(()=>{ big=false; if(S[cur].panel) cur='music'; draw(); }, S[cur].panel?10000:6000); }
+  function flash(t,ms){ bloomTxt=t; clearTimeout(bloomT); bloomT=setTimeout(()=>{bloomTxt=null;draw()},ms); }
+  function draw(){
+    const g=geo(), s=S[cur], cap=$('cap'), sat=$('sat');
+    $('sbv').textContent=g.sb; $('hv').textContent=g.hs; $('kv').textContent=Math.round(g.k*100);
+    $('sb').style.height=g.sb+'px';
+    const hole=$('hole'); Object.assign(hole.style,{left:g.left+'px',top:g.top+'px',width:g.hs+'px',height:g.hs+'px'});
+    $('chip').style.display = s.rightOnly ? 'inline-flex':'none';
+    document.querySelectorAll('#scen button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===cur));
+    // icon zones: measured from the drawn status bar
+    const sr=$('screen').getBoundingClientRect(), sc=sr.width/W;
+    const L=(s.rightOnly?$('chip'):$('clk')).getBoundingClientRect(), R=document.querySelector('.sb .r').getBoundingClientRect();
+    const clockEnd=(L.right-sr.left)/sc, iconsStart=(R.left-sr.left)/sc;
+    Object.assign($('zl').style,{left:'0px',top:'0px',width:clockEnd+'px',height:g.sb+'px'});
+    Object.assign($('zr').style,{left:iconsStart+'px',top:'0px',width:(W-iconsStart)+'px',height:g.sb+'px'});
+    let box;
+    const idle={x:g.cx-g.h/2,y:g.cy-g.h/2,w:g.h,h:g.h};
+    const off = hidden && !bloomTxt;
+    if(off){ Object.assign(cap.style,{left:idle.x+'px',top:idle.y+'px',width:idle.w+'px',height:idle.h+'px',borderRadius:idle.h/2+'px'});
+      cap.classList.remove('on','big','pan'); sat.classList.remove('on'); report(g,null,clockEnd,iconsStart); return }
+    // card height from what it holds (app: expandedHeight): 28 padding + header + progress + buttons
+    const cardH = s.panel ? 216 : 28 + (s.lz==='art'?56:52) + (s.p!=null?16:0) + ((s.btn||[]).length?72:0);
+    if(big && !bloomTxt){ const w=Math.min(W-20,420); box={x:(W-w)/2,y:Math.max(4,g.top-PAD),w,h:cardH}; }
+    else if(s.rightOnly){ box={x:g.left-PAD,y:g.cy-g.h/2,w:g.hs+2*PAD+g.side,h:g.h}; }
+    else { const w=g.hs+2*PAD+2*g.side; box={x:g.cx-w/2,y:g.cy-g.h/2,w,h:g.h};
+      if(s.second){ box.w=Math.max(g.h*2, w-g.h-6); } } // Geometry.split: pill + circle end where one pill ends
+    cap.classList.add('on'); cap.classList.toggle('big',big&&!s.panel&&!bloomTxt); cap.classList.toggle('pan',big&&!!s.panel);
+    Object.assign(cap.style,{left:box.x+'px',top:box.y+'px',width:box.w+'px',height:box.h+'px',borderRadius:(big&&!bloomTxt?Math.min(34*g.k,box.h/2):box.h/2)+'px'});
+    $('lz').innerHTML = s.rightOnly ? '' : lmark(s); $('lz').style.display = s.rightOnly?'none':'flex';
+    $('gap').style.width=(g.hs+4)+'px'; $('rz').innerHTML=rmark(s);
+    document.querySelector('#cap .row').style.paddingLeft=(s.rightOnly?3:7)+'px';
+    $('lz').style.flex='none'; $('lz').style.width=Math.max(0,g.left-2-box.x-7)+'px'; // zones from the cutout, as in the app
+    const ring=$('ring'), rr=$('ringr');
+    if(s.p!=null && !big && !bloomTxt){ ring.style.display='block'; ring.setAttribute('viewBox',`0 0 ${box.w} ${box.h}`);
+      Object.entries({x:1.1,y:1.1,width:box.w-2.2,height:box.h-2.2,rx:box.h/2-1.1,stroke:s.k}).forEach(([a,v])=>rr.setAttribute(a,v));
+      const per=2*(box.w-box.h)+Math.PI*box.h; rr.setAttribute('stroke-dasharray',`${per*s.p} ${per}`);
+    } else ring.style.display='none';
+    const W2=Math.min(W-20,420); $('exp').style.width=W2+'px'; $('exp').style.height=cardH+'px';
+    const t = locked ? '' : s.title, sub = locked ? '' : s.sub;
+    $('exp').innerHTML = s.panel
+      ? `<div class="pins"><i style="background:#1db954"></i><i style="background:#0a84ff"></i><i style="background:#ffb020"></i><i style="background:#30d158"></i></div>
+         <div style="text-align:center;font:400 13px/1.35 Inter,system-ui,sans-serif;opacity:.8;margin-top:14px;min-height:34px">Try "timer 5 minutes", "torch on" or "open Maps"</div>
+         <div class="pacts"><div><span style="background:rgba(255,69,58,.18);color:#ff453a">●</span>Memo</div><div class="hero"><span><div class="orb" style="--a:#bf5af2;width:34px;height:34px"></div></span>Voice</div><div><span style="background:rgba(255,159,10,.18);color:#ff9f0a">◷</span>Stopwatch</div></div>`
+      : s.bloom ? '' : `<div class="hd" title="Opens ${s.from||'the app'}"><div class="art ${s.lz==='art'?'lg':''}" style="background:${s.lz==='art'?'linear-gradient(135deg,#f6a,#a5f)':s.k}"></div><div style="flex:1;min-width:0"><div class="t">${t||s.name}</div>${sub?`<div class="s">${sub}</div>`:''}${s.from?`<div class="from">from ${s.from}</div>`:''}</div><b class="tnum" style="color:${s.k};font-size:15px">${s.rz==='wave'?'':(locked&&!/\d/.test(s.rz)?'':s.rz)}</b></div>`
+        + (s.p!=null?`<div class="bar" style="--a:${s.k}"><i style="width:${s.p*100}%"></i></div>`:'')
+        + ((s.btn||[]).length?`<div class="btns">${s.btn.map(b=>`<span class="${b==='pause'?'pri':b==='end'?'end':b==='stop'?'q':''}" aria-label="${b}">${GL[b]}</span>`).join('')}</div>`:'');
+    cap.setAttribute('aria-label', bloomTxt ? bloomTxt : `${s.name}${s.from?' from '+s.from:''}${big?', expanded':''}`);
+    if(s.second && !big){ const d=g.h; Object.assign(sat.style,{left:(box.x+box.w+6)+'px',top:box.y+'px',width:d+'px',height:d+'px'});
+      sat.innerHTML='<div class="dot" style="background:'+s.second+'"></div>'; sat.classList.add('on'); } else sat.classList.remove('on');
+    report(g,box,clockEnd,iconsStart, s.second && !big ? box.x+box.w+6+g.h : null);
+  }
+  function report(g,box,clockEnd,iconsStart,satRight){
+    const c=$('check');
+    if(!box){c.innerHTML='Hidden for 10 minutes: shrank back into the camera. Status bar fully visible.';}
+    else if(bloomTxt){c.innerHTML=`Bloom: <b>${bloomTxt}</b>${bloomTxt==='Hidden'?' (tap it within 3 s to undo)':''}`;}
+    else if(big && S[cur].panel){c.innerHTML='Launcher from the Quick Settings tile. Folds on an outside tap, a swipe up, or after 10 s.';}
+    else if(big){c.innerHTML='Expanded, as on iPhone. Tap the top row to open the app. Folds on an outside tap, a swipe up, or after 6 s.';}
+    else { const right=satRight ?? (box.x+box.w); const okL=box.x>=clockEnd+4, okR=right<=iconsStart-4;
+      c.innerHTML=`${S[cur].rightOnly?'Clock and Live Update chip':'Clock'}: <b class="${okL?'ok':'bad'}">${okL?'clear':'covered'}</b> (gap ${Math.round(box.x-clockEnd)} dp) · Battery, Wi-Fi, signal: <b class="${okR?'ok':'bad'}">${okR?'clear':'covered'}</b> (gap ${Math.round(iconsStart-right)} dp)`; }
+    const sp=$('spec');
+    sp.innerHTML=`<dt>Screen</dt><dd>427 × 952 dp (1280 × 2856 px, density 3.0)</dd>
+      <dt>Status bar</dt><dd>${g.sb} dp <span class="est">estimate</span></dd>
+      <dt>Cutout box</dt><dd>${g.hs} dp at ${g.left.toFixed(1)}, ${g.top.toFixed(1)} <span class="est">estimate</span></dd>
+      ${box?`<dt>Capsule</dt><dd>${box.w.toFixed(1)} × ${box.h.toFixed(1)} dp at ${box.x.toFixed(1)}, ${box.y.toFixed(1)}</dd>`:''}
+      <dt>Side zones</dt><dd>${g.side.toFixed(1)} dp each (64 dp max; 64 dp left and 112 dp right kept clear)</dd>`;
+  }
+  function fit(){
+    const scr=$('screen'), f=$('fit');
+    const s = actual ? 1 : Math.min(1, Math.max(.5, (Math.min(window.innerWidth-48, 520)) / W), (window.innerHeight*0.92)/952);
+    scr.style.transform=`scale(${s})`; f.style.width=W*s+'px'; f.style.height=952*s+'px';
+    draw();
+  }
+  $('hold').onclick=()=>{ const s=S[cur]; if(s.bloom||s.panel) return; if(locked) return lockTap(); big=!big;hidden=false;bloomTxt=null;draw();armIdle(); };
+  function lockTap(){ const c=$('cap'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); flash('Unlock',1200); draw(); }
+  $('cap').addEventListener('animationend',e=>{ if(e.animationName==='shake') $('cap').classList.remove('shake'); });
+  $('cap').onclick=e=>{
+    if(bloomTxt==='Hidden'){ hidden=false; bloomTxt=null; clearTimeout(bloomT); draw(); $('check').textContent='Undone: the activity is back.'; return; }
+    if(locked){ lockTap(); return; }
+    if(!big) $('check').textContent='Tap: opens the app.'; else armIdle(); };
+  $('cap').onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();$('hold').click()} };
+  $('outside').onclick=()=>{ if(big && !S[cur].panel){ big=false; draw(); } else if(big){ big=false; cur='music'; draw(); } };
+  $('swipe').onclick=()=>{ const ids=Object.keys(S).filter(i=>!S[i].panel); cur=ids[(ids.indexOf(cur)+1)%ids.length]; big=false; hidden=false; bloomTxt=null; draw(); };
+  $('up').onclick=()=>{ if(big){ big=false; if(S[cur].panel) cur='music'; draw(); return; } hidden=true; flash('Hidden',3000); draw(); };
+  $('down').onclick=()=>{ $('check').textContent='Swipe down on the capsule: Android opens the notification shade.'; };
+  $('lock').onclick=e=>{ locked=!locked; e.target.setAttribute('aria-pressed',locked); big=false; draw();
+    $('check').textContent = locked ? 'Locked: no notification text, only colour and live counters. Tap to see what happens.' : 'Unlocked.'; };
+  $('actual').onclick=e=>{ actual=!actual; e.target.setAttribute('aria-pressed',actual); fit(); };
+  $('zones').onclick=e=>{ const on=$('screen').classList.toggle('showzones'); e.target.setAttribute('aria-pressed',on); };
+  ['sbh','hs','ks'].forEach(id=>$(id).addEventListener('input',draw));
+  addEventListener('resize',fit); fit();
+})();
+</script>
+</body>
+</html>

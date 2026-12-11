@@ -30,7 +30,6 @@ object Diag {
         lines.addLast(line)
     }
 
-    @Synchronized fun snapshot(): List<String> = lines.toList()
     /** For the Copy button: package names become <app>, so the clipboard never says which apps were active (red team F8). */
     @Synchronized fun snapshotRedacted(): List<String> = lines.map { it.replace(PKG, "<app>") }
     private val PKG = Regex("""\b[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,}\b""")

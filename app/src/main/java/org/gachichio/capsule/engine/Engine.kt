@@ -57,10 +57,11 @@ object Engine {
     /** Called when the overlay exists (accessibility connected). */
     fun startSensors() {
         if (audio != null) return
-        audio = AudioWatcher(app).also { it.start() }
+        val a = AudioWatcher(app).also { it.start() }
+        audio = a
         events = DeviceEvents(app).also { it.start() }
         assistantJob = scope.launch {
-            combine(audio!!.state, ActivityBus.foreground, settings) { _, _, _ -> }.collect { refreshAssistant() }
+            combine(a.state, ActivityBus.foreground, settings) { _, _, _ -> }.collect { refreshAssistant() }
         }
     }
 

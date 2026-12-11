@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.gachichio.capsule.engine.*
 import org.gachichio.capsule.ui.capsule.CapsuleRoot
@@ -42,6 +41,10 @@ class CapsuleAccessibilityService : AccessibilityService() {
     /** Android's animator duration scale; 0 means the user turned animations off. */
     private val _motion = MutableStateFlow(1f)
     private var animMs = ANIM_MS
+    /** Re-reads the animation scale the moment the user changes it in Developer options, not only on connect. */
+    private val scaleWatch = object : android.database.ContentObserver(main) {
+        override fun onChange(selfChange: Boolean) = measure()
+    }
 
     private val lp = WindowManager.LayoutParams(
         1, 1,
@@ -67,6 +70,10 @@ class CapsuleAccessibilityService : AccessibilityService() {
             getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }.toSet()
         } ?: emptySet()
         measure()
+        guarded("a11y.scaleWatch") {
+            contentResolver.registerContentObserver(
+                android.provider.Settings.Global.getUriFor(android.provider.Settings.Global.ANIMATOR_DURATION_SCALE), false, scaleWatch)
+        }
         val o = OverlayOwner().also { owner = it }
         val compose = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
@@ -108,6 +115,7 @@ class CapsuleAccessibilityService : AccessibilityService() {
         if (!alive.value) return
         alive.value = false
         Engine.stopSensors()
+        guarded("a11y.scaleWatch") { contentResolver.unregisterContentObserver(scaleWatch) }
         shrinkToken?.let { main.removeCallbacks(it) }
         view?.let { v -> guarded("a11y.removeView") { wm?.removeView(v) } }
         owner?.stop(); owner = null; view = null
@@ -123,10 +131,10 @@ class CapsuleAccessibilityService : AccessibilityService() {
         val sb = ins.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top / d
         val r = ins.displayCutout?.boundingRectTop?.takeUnless { it.isEmpty }
         val w = m.bounds.width() / d
-        _screen.value = if (r != null) Screen(w, sb, r.left / d, r.top / d, r.right / d, r.bottom / d)
+        _screen.value = if (r != null) Screen(w, r.left / d, r.top / d, r.right / d, r.bottom / d)
         else { // no top cutout (landscape, or a phone without one): a virtual one in the middle of the status bar
             val h = (sb * 0.5f).coerceAtLeast(16f)
-            Screen(w, sb, w / 2f, (sb - h) / 2f, w / 2f, (sb + h) / 2f)
+            Screen(w, w / 2f, (sb - h) / 2f, w / 2f, (sb + h) / 2f)
         }
         Diag.info("geometry", "measured: width ${w.toInt()} dp, status bar ${"%.1f".format(sb)} dp, cutout " +
             (r?.let { "${it.width()}x${it.height()} px at ${it.left},${it.top}" } ?: "none"))

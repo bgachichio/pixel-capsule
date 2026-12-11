@@ -3,7 +3,6 @@ package org.gachichio.capsule.engine
 /** All values in dp. Inputs come from the phone at run time (WindowMetrics, DisplayCutout); none are guessed. */
 data class Screen(
     val widthDp: Float,
-    val statusBarDp: Float,
     val cutoutLeftDp: Float, val cutoutTopDp: Float, val cutoutRightDp: Float, val cutoutBottomDp: Float,
 )
 

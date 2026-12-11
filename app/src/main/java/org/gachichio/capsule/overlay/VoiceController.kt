@@ -25,7 +25,7 @@ class VoiceController(private val ctx: Context) {
         data object Idle : State
         data object Listening : State
         /** [target] is what will actually happen, in plain words, e.g. "Open M-PESA" or "5:00 timer". */
-        data class Pending(val heard: String, val command: Command, val target: String, val runsAtUptimeMs: Long) : State
+        data class Pending(val heard: String, val command: Command, val target: String) : State
         data class Failed(val message: String) : State
     }
 
@@ -55,7 +55,7 @@ class VoiceController(private val ctx: Context) {
                     else -> describe(cmd)
                 }
                 val at = android.os.SystemClock.uptimeMillis() + 3000
-                _state.value = State.Pending(heard.take(60), cmd, target, at)
+                _state.value = State.Pending(heard.take(60), cmd, target)
                 runToken = Runnable { Engine.execute(ctx, cmd); _state.value = State.Idle }.also { main.postAtTime(it, at) }
             }
             override fun onError(error: Int) { release(); fail(if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "Allow the microphone in Pixel Capsule" else "Didn't catch that") }

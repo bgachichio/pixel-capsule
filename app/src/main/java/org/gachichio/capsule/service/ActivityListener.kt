@@ -1,12 +1,10 @@
 package org.gachichio.capsule.service
 
 import android.app.Notification
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import org.gachichio.capsule.CapsuleApp
 import org.gachichio.capsule.engine.*
 
 /**
