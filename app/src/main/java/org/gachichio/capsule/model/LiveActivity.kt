@@ -12,15 +12,16 @@ enum class Kind(val defaultPriority: Int, val argb: Long) {
     TIMER(66, 0xFFFF9F0A),        // Clock timers and stopwatch
     MEDIA(64, 0xFFFF375F),
     TRIP(60, 0xFF64D2FF),         // our GPS speed pill
-    PROGRESS(58, 0xFF64D2FF),     // downloads, uploads, any progress notification
+    PROGRESS(58, 0xFF5E5CE6),     // downloads, uploads: indigo, so it never reads as Trip
     TORCH(55, 0xFFFFD60A),
     GENERIC_ONGOING(40, 0xFF8E8E93),
 }
 
 /** One-off events that grow out of the capsule for two seconds (iOS "bloom"). */
-enum class BloomKind { CHARGING, UNPLUGGED, RINGER_SILENT, RINGER_VIBRATE, RINGER_NORMAL, AUDIO_DEVICE, TORCH_OFF, MEMO_SAVED, ERROR }
+enum class BloomKind { CHARGING, UNPLUGGED, RINGER_SILENT, RINGER_VIBRATE, RINGER_NORMAL, AUDIO_DEVICE, MEMO_SAVED, HIDDEN, LOCKED, ERROR }
 
-data class Bloom(val kind: BloomKind, val label: String, val atElapsedMs: Long)
+/** [undoKey] is set on a HIDDEN bloom: a tap while it shows brings that activity back. */
+data class Bloom(val kind: BloomKind, val label: String, val atElapsedMs: Long, val undoKey: String? = null)
 
 enum class Action { OPEN, PLAY, PAUSE, NEXT, PREVIOUS, STOP, HANG_UP, CANCEL }
 

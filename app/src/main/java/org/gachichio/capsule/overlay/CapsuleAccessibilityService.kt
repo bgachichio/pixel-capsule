@@ -6,6 +6,8 @@ import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
+import android.widget.FrameLayout
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -13,7 +15,9 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.gachichio.capsule.engine.*
 import org.gachichio.capsule.ui.capsule.CapsuleRoot
@@ -26,13 +30,18 @@ import org.gachichio.capsule.ui.capsule.CapsuleRoot
 class CapsuleAccessibilityService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private var wm: WindowManager? = null
-    private var view: ComposeView? = null
+    private var view: View? = null
     private var owner: OverlayOwner? = null
     private var keyboards: Set<String> = emptySet()
     private var shrinkToken: Runnable? = null
 
     private val _screen = MutableStateFlow<Screen?>(null)
     private val _window = MutableStateFlow(Box(0f, 0f, 1f, 1f))
+    /** A touch anywhere outside the window: the expanded card or panel folds away, as on iPhone (critic F2). */
+    private val _outside = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Android's animator duration scale; 0 means the user turned animations off. */
+    private val _motion = MutableStateFlow(1f)
+    private var animMs = ANIM_MS
 
     private val lp = WindowManager.LayoutParams(
         1, 1,
@@ -59,11 +68,20 @@ class CapsuleAccessibilityService : AccessibilityService() {
         } ?: emptySet()
         measure()
         val o = OverlayOwner().also { owner = it }
-        val v = ComposeView(this).apply {
+        val compose = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-            setContent { CapsuleRoot(this@CapsuleAccessibilityService, _screen, _window, ::place) }
-            visibility = View.GONE
+            setContent {
+                CapsuleRoot(this@CapsuleAccessibilityService, _screen, _window, _outside, _motion, ::place,
+                    openShade = { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) })
+            }
         }
+        // A plain frame around Compose, only to catch ACTION_OUTSIDE, which Compose's pointer input never sees.
+        val v = object : FrameLayout(this) {
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { _outside.tryEmit(Unit); return false }
+                return super.dispatchTouchEvent(e)
+            }
+        }.apply { addView(compose); visibility = View.GONE }
         o.start(v)
         guarded("a11y.addView") { wm?.addView(v, lp); view = v }
         Engine.startSensors()
@@ -97,6 +115,8 @@ class CapsuleAccessibilityService : AccessibilityService() {
 
     /** Reads the real cutout and status bar from the phone. Nothing here is a guessed Pixel figure. */
     private fun measure() {
+        val k = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        _motion.value = k; animMs = (ANIM_MS * k).toLong() // the window waits exactly as long as the spring runs (critic F15)
         val m = wm?.currentWindowMetrics ?: return
         val d = resources.displayMetrics.density
         val ins = m.windowInsets
@@ -124,12 +144,12 @@ class CapsuleAccessibilityService : AccessibilityService() {
                 lp.width = 1; lp.height = 1
                 guarded("a11y.hide") { wm?.updateViewLayout(v, lp) }
             }
-            shrinkToken = hide; main.postDelayed(hide, ANIM_MS); return
+            shrinkToken = hide; main.postDelayed(hide, animMs); return
         }
         val cur = _window.value
         val grow = if (v.visibility == View.VISIBLE) union(cur, target) else target
         apply(v, grow, d)
-        if (grow != target) { val s = Runnable { apply(v, target, d) }; shrinkToken = s; main.postDelayed(s, ANIM_MS) }
+        if (grow != target) { val s = Runnable { apply(v, target, d) }; shrinkToken = s; main.postDelayed(s, animMs) }
     }
 
     private fun apply(v: View, b: Box, d: Float) {
@@ -147,7 +167,8 @@ class CapsuleAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        const val ANIM_MS = 420L
+        /** Longest spring (expand) settles within this at animator scale 1. */
+        const val ANIM_MS = 460L
         private val alive = MutableStateFlow(false)
         /** True while Android has the service bound. Setup uses it to spot Advanced Protection blocking it. */
         val running: StateFlow<Boolean> = alive

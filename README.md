@@ -9,7 +9,7 @@ Built for the Pixel 9 Pro and Android 16 and 17. It works on any Android 12+ pho
 | You see | When |
 |---|---|
 | Album art, a waveform, a progress ring; hold for controls | Music or podcasts play (any app with a media session) |
-| A green call pill with the call timer; hold to hang up | A phone or VoIP call |
+| A green call pill with the call timer; hold for Hang up (when the call app offers one) | A phone or VoIP call |
 | A purple orb with *Listening*, *Speaking* or *Live* | Gemini, Claude, ChatGPT or another assistant you list uses the mic or talks back |
 | An orange dot, *Mic* | Any other app uses the microphone |
 | The next turn and distance | Google Maps or Waze navigates |
@@ -19,7 +19,7 @@ Built for the Pixel 9 Pro and Android 16 and 17. It works on any Android 12+ pho
 | Speed and distance | Trip mode, from GPS |
 | A 2-second bloom | Charging, unplugged, silent or vibrate, earbuds connected, memo saved |
 
-Gestures: **tap** opens the app, **hold** expands, **swipe sideways** switches between up to four activities, **swipe up** hides one for 10 minutes. The **Capsule** Quick Settings tile opens a launcher with your pinned apps, voice commands, a voice memo and a stopwatch.
+Gestures: **tap** opens the app, **hold** expands, **swipe sideways** switches between up to four activities, **swipe up** hides one for 10 minutes (tap **Hidden** to undo), **swipe down** opens notifications. The expanded card folds away when you tap outside it or after 6 seconds. With TalkBack, every gesture is also an action. Animations follow Android's animation setting, and the capsule's text grows with Android's font size up to 130%. The **Capsule** Quick Settings tile opens a launcher with your pinned apps, voice commands, a voice memo and a stopwatch.
 
 How it compares with iOS and ColorOS, feature by feature: [docs/PARITY.md](docs/PARITY.md).
 
@@ -38,7 +38,7 @@ Updates: install the newer APK over the old one. [Obtainium](https://github.com/
 
 | Permission | Why | When |
 |---|---|---|
-| Accessibility service | The only way an app can draw above the status bar, around the camera. It is told which app is in front (to hide over apps you choose, such as YouTube, and to fold away when you open the shade) and **cannot read your screen** (`canRetrieveWindowContent=false`). | Set up, step 2 |
+| Accessibility service | The only way an app can draw above the status bar, around the camera. It is told which app is in front (to fold away when you open the shade) and **cannot read your screen** (`canRetrieveWindowContent=false`). | Set up, step 2 |
 | Notification access | To see ongoing notifications and media sessions. Text is held in memory only, never written or logged. | Set up, step 3 |
 | Microphone | Voice memos and voice commands, only when you start them | Optional |
 | Location | Trip speed, only while a trip runs | Optional |

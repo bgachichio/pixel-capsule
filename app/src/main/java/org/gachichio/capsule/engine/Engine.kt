@@ -17,6 +17,8 @@ import kotlinx.coroutines.launch
 import org.gachichio.capsule.data.CapsuleSettings
 import org.gachichio.capsule.data.SettingsRepo
 import org.gachichio.capsule.model.Action
+import org.gachichio.capsule.model.Bloom
+import org.gachichio.capsule.model.BloomKind
 import org.gachichio.capsule.model.Kind
 import org.gachichio.capsule.model.LiveActivity
 import org.gachichio.capsule.service.ActivityListener
@@ -86,7 +88,20 @@ object Engine {
 
     /** Swipe up hides one activity for 10 minutes (iOS swipe-to-hide, ColorOS dismiss). In memory only. */
     val snoozed = MutableStateFlow<Map<String, Long>>(emptyMap())
-    fun snooze(key: String, nowElapsed: Long = SystemElapsed.elapsedMs()) { snoozed.value = snoozed.value + (key to nowElapsed + 10 * 60_000L) }
+    fun snooze(key: String, nowElapsed: Long = SystemElapsed.elapsedMs()) {
+        snoozed.value = snoozed.value + (key to nowElapsed + 10 * 60_000L)
+        flash(Bloom(BloomKind.HIDDEN, "Hidden", nowElapsed, undoKey = key), 3000) // tap to undo (critic F18)
+    }
+    fun unsnooze(key: String) { snoozed.value = snoozed.value - key }
+
+    /** Shows a bloom for [ms], then clears it unless a newer one replaced it. */
+    fun flash(b: Bloom, ms: Long = 2000) {
+        ActivityBus.bloom(b)
+        scope.launch { kotlinx.coroutines.delay(ms); ActivityBus.clearBloom(b) }
+    }
+
+    /** Only offered when the source app gave us a real hang-up; otherwise the card would close on a live call (critic F12). */
+    fun canHangUp(a: LiveActivity) = pending[a.key]?.hangUp != null
 
     /** The visible, ranked list the overlay draws. */
     fun visible(all: Map<String, LiveActivity>, s: CapsuleSettings, snooze: Map<String, Long> = snoozed.value,
@@ -103,9 +118,10 @@ object Engine {
                 Action.PAUSE -> media?.controllerFor(a.sourcePackage)?.transportControls?.pause()
                 Action.NEXT -> media?.controllerFor(a.sourcePackage)?.transportControls?.skipToNext()
                 Action.PREVIOUS -> media?.controllerFor(a.sourcePackage)?.transportControls?.skipToPrevious()
-                Action.HANG_UP -> pending[a.key]?.hangUp?.let { send(ctx, it) } ?: Diag.warn("hangup", "no hang-up action in ${a.sourcePackage}")
+                Action.HANG_UP -> pending[a.key]?.hangUp?.let { send(ctx, it) } ?: open(ctx, a)
                 Action.STOP -> when (a.key) {
                     "stopwatch", "test" -> ActivityBus.remove(a.key)
+                    "torch" -> torch(ctx, false)
                     "memo" -> MemoService.stop(ctx)
                     "trip" -> TripService.stop(ctx)
                     else -> pending[a.key]?.stop?.let { send(ctx, it) } ?: open(ctx, a)

@@ -20,7 +20,7 @@ fun SupportSheet(onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Support Pixel Capsule", style = MaterialTheme.typography.titleLarge)
-            Text("Pixel Capsule is free and has no ads. If it saved you time, you can help keep it that way. Payments leave Pixel Capsule only when you tap.",
+            Text("Pixel Capsule is free and has no ads. If it saved you time, you can help keep it that way. Payments leave Pixel Capsule only when you tap.", // builder §6.1 wording, kept
                 style = MaterialTheme.typography.bodyMedium)
             Option("Card or M-Pesa", "Opens Paystack in your browser") {
                 Button(onClick = { openUrl(ctx, Support.PAYSTACK_URL) }) { Text("Open Paystack") }
@@ -32,7 +32,7 @@ fun SupportSheet(onDismiss: () -> Unit) {
                     OutlinedButton(onClick = { openUrl(ctx, "lightning:${Support.LIGHTNING}") }) { Text("Open wallet") }
                 }
             }
-            Option("Bitcoin, on-chain (Taproot)", "Taproot address, any Bitcoin wallet") {
+            Option("Bitcoin, on-chain (Taproot)", "Any Bitcoin wallet") {
                 Text(Support.BTC_TAPROOT, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { copy("Bitcoin address", Support.BTC_TAPROOT) }) { Text("Copy") }

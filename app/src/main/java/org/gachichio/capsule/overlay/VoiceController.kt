@@ -24,7 +24,7 @@ class VoiceController(private val ctx: Context) {
     sealed interface State {
         data object Idle : State
         data object Listening : State
-        /** [target] is what will actually happen, e.g. "Opens M-PESA (com.safaricom.mpesa.lifestyle)". */
+        /** [target] is what will actually happen, in plain words, e.g. "Open M-PESA" or "5:00 timer". */
         data class Pending(val heard: String, val command: Command, val target: String, val runsAtUptimeMs: Long) : State
         data class Failed(val message: String) : State
     }
@@ -50,10 +50,9 @@ class VoiceController(private val ctx: Context) {
                 val cmd = VoiceGrammar.parse(heard)
                 if (cmd == Command.NoMatch) { fail("Didn't catch a command"); return }
                 val target = when (cmd) {
-                    is Command.Open -> Engine.findApp(ctx, cmd.appName)?.let { "Opens ${it.second} (${it.first})" }
+                    is Command.Open -> Engine.findApp(ctx, cmd.appName)?.let { "Open ${it.second}" }
                         ?: run { fail("No single app is called that. Say its full name"); return }
-                    is Command.Timer -> "Sets a ${org.gachichio.capsule.engine.formatMmSs(cmd.seconds * 1000L)} timer in Clock"
-                    else -> cmd.toString()
+                    else -> describe(cmd)
                 }
                 val at = android.os.SystemClock.uptimeMillis() + 3000
                 _state.value = State.Pending(heard.take(60), cmd, target, at)
@@ -72,6 +71,17 @@ class VoiceController(private val ctx: Context) {
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
+    }
+
+    /** What the 3-second preview says. Exhaustive, so a new command cannot reach the screen as raw code. */
+    private fun describe(c: Command): String = when (c) {
+        is Command.Timer -> "${org.gachichio.capsule.engine.formatMmSs(c.seconds * 1000L)} timer"
+        Command.StopwatchStart -> "Start stopwatch"; Command.StopwatchStop -> "Stop stopwatch"
+        is Command.Torch -> if (c.on) "Torch on" else "Torch off"
+        Command.Play -> "Play"; Command.Pause -> "Pause"; Command.Next -> "Next track"; Command.Previous -> "Previous track"
+        Command.MemoStart -> "Start a memo"; Command.MemoStop -> "Stop the memo"
+        Command.TripStart -> "Start trip"; Command.TripStop -> "Stop trip"
+        is Command.Open, Command.NoMatch -> ""
     }
 
     /** Cancels listening or a pending command. Safe to call any time. */

@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 
 /** Small vector glyphs drawn in code, so the capsule needs no icon library and no emoji font. */
-enum class G { PLAY, PAUSE, NEXT, PREV, STOP, END, MIC, CLOSE, DOT }
+enum class G { PLAY, PAUSE, NEXT, PREV, STOP, END, PHONE, MIC, TIMER, DOT }
 
 @Composable
 fun Glyph(g: G, color: Color, size: Dp, modifier: Modifier = Modifier) {
@@ -32,8 +32,15 @@ fun Glyph(g: G, color: Color, size: Dp, modifier: Modifier = Modifier) {
             G.MIC -> { drawRoundRect(color, Offset(w * .38f, h * .12f), Size(w * .24f, h * .46f), CornerRadius(w * .12f))
                 drawArc(color, 0f, 180f, false, Offset(w * .26f, h * .3f), Size(w * .48f, h * .42f), style = Stroke(w * .07f))
                 drawRect(color, Offset(w * .47f, h * .72f), Size(w * .06f, h * .14f)) }
-            G.CLOSE -> { drawLine(color, Offset(w * .25f, h * .25f), Offset(w * .75f, h * .75f), w * .1f)
-                drawLine(color, Offset(w * .75f, h * .25f), Offset(w * .25f, h * .75f), w * .1f) }
+            // A handset: status mark for a call. END (the red bar) stays the action, so the two never read alike.
+            G.PHONE -> drawPath(Path().apply {
+                moveTo(w * .26f, h * .18f); cubicTo(w * .16f, h * .30f, w * .30f, h * .62f, w * .52f, h * .78f)
+                cubicTo(w * .64f, h * .86f, w * .76f, h * .86f, w * .82f, h * .76f); lineTo(w * .70f, h * .62f)
+                lineTo(w * .58f, h * .66f); cubicTo(w * .48f, h * .60f, w * .40f, h * .52f, w * .34f, h * .42f)
+                lineTo(w * .38f, h * .30f); close() }, color)
+            G.TIMER -> { drawCircle(color, w * .34f, Offset(w / 2, h * .56f), style = Stroke(w * .08f))
+                drawLine(color, Offset(w / 2, h * .56f), Offset(w / 2, h * .36f), w * .08f)
+                drawLine(color, Offset(w * .42f, h * .12f), Offset(w * .58f, h * .12f), w * .08f) }
             G.DOT -> drawCircle(color, w * .32f)
         }
     }

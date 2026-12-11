@@ -10,7 +10,7 @@ Status words: **Present** built and unit-tested where the logic allows; **Partia
 | Two activities: one attached, one as a separate circle | Satellite circle to the right | Present | |
 | Long-press to expand | Hold | Present | Haptic tick |
 | Tap opens the app | Tap | Present | Uses the app's own content intent |
-| Swipe to switch or hide | Sideways switches; up hides for 10 min | Present | |
+| Swipe to switch or hide | Sideways switches; up hides for 10 min with undo; down opens the shade | Present | |
 | Now playing: art, waveform, controls, scrubber position | Media sessions | Present | Seek bar shows position; seeking itself not offered |
 | Calls with timer and end button | Call style notifications | Partial | Hang-up works when the calling app exposes an action named like "Hang up" or "End" |
 | Timers and stopwatch | Clock app timers mirrored, own stopwatch, voice "timer 5 minutes" | Present | Countdown on the monotonic clock |
@@ -24,7 +24,8 @@ Status words: **Present** built and unit-tested where the logic allows; **Partia
 | Lock screen | Overlay draws on the lock screen | Partial | Verify on device; tapping asks to unlock |
 | Always-on display | | Not possible | Overlays are not drawn when the screen is off |
 | Morphing animation out of the camera | Spring animation centred on the cutout | Present | |
-| VoiceOver | TalkBack labels, state and gestures in words | Present | |
+| VoiceOver | TalkBack labels, state, and every gesture as an action (Open, Expand, Hide, Next) | Present | |
+| Reduce Motion | Animator duration scale 0: the capsule snaps, pulses and waves stand still | Present | |
 
 ## ColorOS, Fluid Cloud (ColorOS 14 to 16)
 
@@ -32,7 +33,7 @@ Status words: **Present** built and unit-tested where the logic allows; **Partia
 |---|---|---|---|
 | Capsule at the camera with live info | Same | Present | |
 | Progress drawn around the capsule edge | Progress ring on the pill outline | Present | |
-| Expand to a card | Hold | Present | |
+| Expand to a card | Hold; folds on outside tap or after 6 s; grows from and shrinks into the camera | Present | |
 | Up to four activities, stacked | Ranked stack of four, satellite plus swipe | Present | |
 | Food delivery and ride-hailing | Uber, Uber Eats, Bolt, Bolt Food, Glovo, Little, Faras | Present | Minutes parsed from the notification; Live Update chip text preferred |
 | Charging animation | Bloom with battery % | Present | |

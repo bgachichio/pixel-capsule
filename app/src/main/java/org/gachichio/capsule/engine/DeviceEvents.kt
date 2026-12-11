@@ -11,6 +11,7 @@ import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
+import org.gachichio.capsule.model.Action
 import org.gachichio.capsule.model.Bloom
 import org.gachichio.capsule.model.BloomKind
 import org.gachichio.capsule.model.Kind
@@ -29,7 +30,7 @@ class DeviceEvents(private val ctx: Context, private val clock: Clock = SystemEl
                 Intent.ACTION_POWER_CONNECTED -> {
                     val bm = c.getSystemService(BatteryManager::class.java)
                     val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-                    bloom(BloomKind.CHARGING, if (pct in 0..100) "Charging $pct%" else "Charging")
+                    bloom(BloomKind.CHARGING, if (pct in 0..100) "$pct%" else "Charging")
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> bloom(BloomKind.UNPLUGGED, "Unplugged")
                 Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> refreshLock()
@@ -47,14 +48,14 @@ class DeviceEvents(private val ctx: Context, private val clock: Clock = SystemEl
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
             if (!primed) { primed = true; return } // the first call lists devices already connected
             added.firstOrNull { it.isSink && it.type in WIRELESS }?.let {
-                bloom(BloomKind.AUDIO_DEVICE, NotificationMapper.clean(it.productName?.toString(), 24).ifEmpty { "Headphones" } + " connected")
+                bloom(BloomKind.AUDIO_DEVICE, NotificationMapper.clean(it.productName?.toString(), 12).ifEmpty { "Headphones" }) // short: the pill holds ~10 characters
             }
         }
     }
 
     private val torch = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
-            if (enabled) ActivityBus.upsert(LiveActivity("torch", Kind.TORCH, "", "Torch", trailing = "On", startedAtElapsedMs = clock.elapsedMs()))
+            if (enabled) ActivityBus.upsert(LiveActivity("torch", Kind.TORCH, "", "Torch", trailing = "On", actions = listOf(Action.STOP), startedAtElapsedMs = clock.elapsedMs()))
             else ActivityBus.remove("torch")
         }
         override fun onTorchModeUnavailable(cameraId: String) { ActivityBus.remove("torch") } // a camera app took it (critic L3)

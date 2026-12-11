@@ -6,16 +6,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.gachichio.capsule.engine.ActivityBus
 import org.gachichio.capsule.engine.Engine
-import org.gachichio.capsule.engine.SystemElapsed
-import org.gachichio.capsule.model.Action
-import org.gachichio.capsule.model.Kind
-import org.gachichio.capsule.model.LiveActivity
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** No theme or text-size settings: the app follows Android's, and the capsule is always black (critic D1, D2). */
 @Composable
 fun LookScreen() {
     val s by Engine.settings.collectAsState()
@@ -23,46 +21,48 @@ fun LookScreen() {
     var x by remember(s.offsetX) { mutableFloatStateOf(s.offsetX) }
     var y by remember(s.offsetY) { mutableFloatStateOf(s.offsetY) }
     var k by remember(s.scale) { mutableFloatStateOf(s.scale) }
+    // While a slider moves, the capsule moves with it (in memory); the value is saved when you let go.
+    fun preview() {
+        Engine.settings.value = Engine.settings.value.copy(offsetX = x, offsetY = y, scale = k)
+        if (!ActivityBus.activities.value.containsKey("test")) showTestCapsule(scope)
+    }
+    fun save() = scope.launch { Engine.repo.setTuning(x, y, k) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        Section("Lighting") {
-            SingleChoiceSegmentedButtonRow(Modifier.padding(16.dp).fillMaxWidth()) {
-                listOf("system" to "Auto", "light" to "Light", "dark" to "Dark").forEachIndexed { i, (v, l) ->
-                    SegmentedButton(selected = s.theme == v, onClick = { scope.launch { Engine.repo.setTheme(v) } },
-                        shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(l) }
-                }
-            }
-        }
-        Section("Text size") {
-            SingleChoiceSegmentedButtonRow(Modifier.padding(16.dp).fillMaxWidth()) {
-                listOf(0.9375f to "S", 1f to "M", 1.125f to "L", 1.25f to "XL").forEachIndexed { i, (v, l) ->
-                    SegmentedButton(selected = s.fontScale == v, onClick = { scope.launch { Engine.repo.setFont(v) } },
-                        shape = SegmentedButtonDefaults.itemShape(i, 4)) { Text(l) }
-                }
-            }
-            Note("Applies on top of Android's own font size, in this app and in the capsule.")
+        Section("Gestures") {
+            Gesture("Tap", "Open the app")
+            Gesture("Hold", "Expand, with controls")
+            Gesture("Swipe sideways", "Next activity, when two run")
+            Gesture("Swipe up", "Hide for 10 minutes. Tap Hidden to undo")
+            Gesture("Swipe down", "Open notifications")
         }
         Section("Feel") {
             SwitchRow("Haptics", "A tick on hold and swipe", s.haptics) { v -> scope.launch { Engine.repo.setBool("haptics", v) } }
-            SwitchRow("Blooms", "Charging, ringer and earbuds flash in the capsule for 2 seconds", s.blooms) { v -> scope.launch { Engine.repo.setBool("blooms", v) } }
-            SwitchRow("Hide in landscape", "Out of the way for video and games", s.hideInLandscape) { v -> scope.launch { Engine.repo.setBool("hide_land", v) } }
+            SwitchRow("Blooms", "Charging, ringer and earbuds flash in the capsule", s.blooms) { v -> scope.launch { Engine.repo.setBool("blooms", v) } }
+            SwitchRow("Hide in landscape", "For video and games. Calls always show", s.hideInLandscape) { v -> scope.launch { Engine.repo.setBool("hide_land", v) } }
         }
         Section("Fit to your camera") {
-            Note("The capsule reads your phone's camera cutout and status bar. Nudge it here only if it looks off.")
-            Text("Left and right: ${"%+.0f".format(x)} dp", Modifier.padding(horizontal = 16.dp))
-            Slider(x, { x = it }, valueRange = -24f..24f, steps = 47, onValueChangeFinished = { scope.launch { Engine.repo.setTuning(x, y, k) } }, modifier = Modifier.padding(horizontal = 16.dp))
-            Text("Up and down: ${"%+.0f".format(y)} dp", Modifier.padding(horizontal = 16.dp))
-            Slider(y, { y = it }, valueRange = -12f..12f, steps = 23, onValueChangeFinished = { scope.launch { Engine.repo.setTuning(x, y, k) } }, modifier = Modifier.padding(horizontal = 16.dp))
-            Text("Size: ${(k * 100).toInt()}%", Modifier.padding(horizontal = 16.dp))
-            Slider(k, { k = it }, valueRange = 0.8f..1.3f, onValueChangeFinished = { scope.launch { Engine.repo.setTuning(x, y, k) } }, modifier = Modifier.padding(horizontal = 16.dp))
-            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = {
-                    val now = SystemElapsed.elapsedMs()
-                    ActivityBus.upsert(LiveActivity("test", Kind.TIMER, "", "Test capsule", countdownToElapsedMs = now + 15_000,
-                        actions = listOf(Action.STOP), startedAtElapsedMs = now))
-                    scope.launch { kotlinx.coroutines.delay(15_000); ActivityBus.remove("test") }
-                }) { Text("Show a test capsule") }
-                TextButton(onClick = { x = 0f; y = 0f; k = 1f; scope.launch { Engine.repo.setTuning(0f, 0f, 1f) } }) { Text("Reset") }
+            Note("The capsule reads your phone's camera and status bar. Nudge it only if it looks off.")
+            Fit("Left–right", "%+d".format(x.roundToInt())) {
+                Slider(x, { x = it.roundToInt().toFloat(); preview() }, valueRange = -24f..24f, onValueChangeFinished = { save() })
             }
+            Fit("Up–down", "%+d".format(y.roundToInt())) {
+                Slider(y, { y = it.roundToInt().toFloat(); preview() }, valueRange = -12f..12f, onValueChangeFinished = { save() })
+            }
+            Fit("Size", "${(k * 100).roundToInt()}%") {
+                Slider(k, { k = (it * 100).roundToInt() / 100f; preview() }, valueRange = 0.8f..1.3f, onValueChangeFinished = { save() })
+            }
+            TextButton(onClick = { x = 0f; y = 0f; k = 1f; preview(); save() }, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) { Text("Reset") }
         }
+    }
+}
+
+@Composable private fun Gesture(what: String, does: String) = ListItem(
+    headlineContent = { Text(what) }, trailingContent = { Text(does, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent))
+
+@Composable private fun Fit(label: String, value: String, slider: @Composable () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Row { Text(label, Modifier.weight(1f)); Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        slider()
     }
 }

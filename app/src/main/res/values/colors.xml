@@ -1,4 +1,4 @@
 <resources>
-    <color name="surface">#FF121217</color>
+    <color name="surface">#FFFBF8FD</color> <!-- light; values-night has the dark one, so neither mode opens with a flash -->
     <color name="icon_bg">#FF0B0B10</color>
 </resources>

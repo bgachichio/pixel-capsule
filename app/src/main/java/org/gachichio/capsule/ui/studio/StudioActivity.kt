@@ -4,20 +4,25 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import org.gachichio.capsule.engine.Engine
 
 class StudioActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,63 +32,45 @@ class StudioActivity : ComponentActivity() {
     }
 }
 
-enum class Tab(val title: String) { SETUP("Set up"), ACTIVITIES("Activities"), LOOK("Look and feel"), ABOUT("About") }
+enum class Tab(val label: String, val title: String, val icon: ImageVector) {
+    SETUP("Set up", "Set up", Icons.Outlined.CheckCircle),
+    ACTIVITIES("Activities", "Activities", Icons.AutoMirrored.Outlined.List),
+    LOOK("Look", "Look and feel", Icons.Outlined.Edit),
+    ABOUT("About", "About", Icons.Outlined.Info),
+}
 
+/** One navigation bar, no drawer (critic D3). Material You from the wallpaper; light or dark follows Android. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Studio() {
     val ctx = LocalContext.current
-    val settings by Engine.settings.collectAsState()
-    val dark = when (settings.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-    // Material You from the wallpaper (Pixel-native); the user's text size is applied on top of the system's.
-    val scheme = if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-    val base = LocalDensity.current
+    val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
     MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalDensity provides Density(base.density, base.fontScale * settings.fontScale)) {
-            var tab by rememberSaveable { mutableStateOf(Tab.SETUP) }
-            var support by remember { mutableStateOf(false) }
-            val drawer = rememberDrawerState(DrawerValue.Closed)
-            val scope = rememberCoroutineScope()
-            ModalNavigationDrawer(drawerState = drawer, drawerContent = {
-                ModalDrawerSheet {
-                    Text("Pixel Capsule", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(24.dp))
+        // Once set up, the app opens on what you use it for, not on the checklist.
+        var tab by rememberSaveable { mutableStateOf(if (readStatus(ctx).ready) Tab.ACTIVITIES else Tab.SETUP) }
+        var support by remember { mutableStateOf(false) }
+        Scaffold(
+            topBar = { TopAppBar(title = { Text(tab.title) }) },
+            bottomBar = {
+                NavigationBar {
                     Tab.entries.forEach { t ->
-                        NavigationDrawerItem(label = { Text(t.title) }, selected = t == tab,
-                            onClick = { tab = t; scope.launch { drawer.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
+                        NavigationBarItem(selected = t == tab, onClick = { tab = t }, icon = { Icon(t.icon, contentDescription = null) }, label = { Text(t.label) })
                     }
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    NavigationDrawerItem(label = { Text("☕ Support") }, selected = false,
-                        onClick = { support = true; scope.launch { drawer.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
-                    NavigationDrawerItem(label = { Text("Source code") }, selected = false,
-                        onClick = { openUrl(ctx, org.gachichio.capsule.data.Support.SOURCE_URL) }, modifier = Modifier.padding(horizontal = 12.dp))
                 }
-            }) {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(title = { Text(tab.title) }, navigationIcon = {
-                            TextButton(onClick = { scope.launch { drawer.open() } },
-                                modifier = Modifier.semantics { contentDescription = "Menu" }) { Text("☰", style = MaterialTheme.typography.titleLarge) }
-                        })
-                    },
-                    bottomBar = {
-                        NavigationBar {
-                            Tab.entries.forEach { t ->
-                                NavigationBarItem(selected = t == tab, onClick = { tab = t }, icon = { Text(t.title.first().toString()) }, label = { Text(t.title) })
-                            }
-                        }
-                    },
-                ) { pad ->
-                    Box(Modifier.padding(pad).fillMaxSize()) {
-                        when (tab) {
-                            Tab.SETUP -> SetupScreen()
-                            Tab.ACTIVITIES -> ActivitiesScreen()
-                            Tab.LOOK -> LookScreen()
-                            Tab.ABOUT -> AboutScreen(onSupport = { support = true })
-                        }
-                    }
+            },
+        ) { pad ->
+            // Material fade-through between tabs: out 90 ms, in 210 ms from 92%.
+            AnimatedContent(tab, Modifier.padding(pad).fillMaxSize(), label = "tab", transitionSpec = {
+                (fadeIn(tween(210, delayMillis = 90)) + scaleIn(tween(210, delayMillis = 90), initialScale = .92f)) togetherWith fadeOut(tween(90))
+            }) { t ->
+                when (t) {
+                    Tab.SETUP -> SetupScreen()
+                    Tab.ACTIVITIES -> ActivitiesScreen()
+                    Tab.LOOK -> LookScreen()
+                    Tab.ABOUT -> AboutScreen(onSupport = { support = true })
                 }
             }
-            if (support) SupportSheet(onDismiss = { support = false })
         }
+        if (support) SupportSheet(onDismiss = { support = false })
     }
 }
