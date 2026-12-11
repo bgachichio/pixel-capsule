@@ -31,12 +31,22 @@ object Diag {
     }
 
     @Synchronized fun snapshot(): List<String> = lines.toList()
+    /** For the Copy button: package names become <app>, so the clipboard never says which apps were active (red team F8). */
+    @Synchronized fun snapshotRedacted(): List<String> = lines.map { it.replace(PKG, "<app>") }
+    private val PKG = Regex("""\b[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,}\b""")
+
     @Synchronized fun clear() { lines.clear(); _problems.value = 0 }
 }
 
-/** Run [block]; on failure log it and return null. Never swallow silently. */
-inline fun <T> guarded(where: String, block: () -> T): T? = try { block() } catch (e: SecurityException) {
+/**
+ * Run [block]; on failure log it and return null. Never swallow silently. Catches checked Android exceptions
+ * too (PendingIntent.CanceledException, CameraAccessException, NameNotFoundException, IOException: critic C1-C5),
+ * but never coroutine cancellation.
+ */
+inline fun <T> guarded(where: String, block: () -> T): T? = try { block() } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+    throw e
+} catch (e: SecurityException) {
     Diag.warn(where, "permission missing", e); null
-} catch (e: RuntimeException) {
+} catch (e: Exception) {
     Diag.warn(where, "failed", e); null
 }

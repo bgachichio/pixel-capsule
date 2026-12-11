@@ -18,7 +18,7 @@ class AudioWatcher(ctx: Context) {
     private val am = ctx.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
 
-    data class State(val otherMic: Boolean = false, val assistantPlaying: Boolean = false, val voiceCommPlaying: Boolean = false)
+    data class State(val otherMic: Boolean = false, val assistantPlaying: Boolean = false, val voiceCommPlaying: Boolean = false, val mediaPlaying: Boolean = false)
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
 
@@ -53,7 +53,8 @@ class AudioWatcher(ctx: Context) {
             _state.value = State(
                 otherMic = active > ownRecordingSessions,
                 assistantPlaying = usage(AudioAttributes.USAGE_ASSISTANT),
-                voiceCommPlaying = usage(AudioAttributes.USAGE_VOICE_COMMUNICATION) || usage(AudioAttributes.USAGE_MEDIA),
+                voiceCommPlaying = usage(AudioAttributes.USAGE_VOICE_COMMUNICATION),
+                mediaPlaying = usage(AudioAttributes.USAGE_MEDIA),
             )
         }
     }

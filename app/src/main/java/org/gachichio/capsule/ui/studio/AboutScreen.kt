@@ -29,7 +29,7 @@ fun AboutScreen(onSupport: () -> Unit) {
             Note("A live-activity capsule around the Pixel's camera, in the spirit of iPhone's Dynamic Island and ColorOS's Fluid Cloud. Free and open source. No ads, no account, no internet access.")
             ListItem(headlineContent = { Text("Diagnostics") }, supportingContent = { Text(if (problems == 0) "No problems logged" else "$problems problems logged on this phone") },
                 trailingContent = { TextButton(onClick = {
-                    ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Pixel Capsule log", Diag.snapshot().joinToString("\n")))
+                    ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Pixel Capsule log", Diag.snapshotRedacted().joinToString("\n")))
                 }) { Text("Copy") } })
             ListItem(headlineContent = { Text("Source code") }, supportingContent = { Text("github.com/bgachichio/pixel-capsule") },
                 trailingContent = { TextButton(onClick = { openUrl(ctx, Support.SOURCE_URL) }) { Text("Open") } })

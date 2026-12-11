@@ -26,8 +26,11 @@ object VoiceGrammar {
     private val TIMER = Regex("""^(?:set (?:a )?)?timer (?:for )?(.+?) (seconds?|secs?|minutes?|mins?|hours?|hrs?)$""")
     private val TIMER_LEAD = Regex("""^(.+?) (seconds?|secs?|minutes?|mins?|hours?) timer$""")
 
+    /** One normaliser for speech and for app names, so "M-Pesa" and "m pesa" compare equal (red team F2). */
+    fun normalise(s: String): String = s.lowercase().replace(Regex("""[^a-z0-9 ]"""), " ").replace(Regex("""\s+"""), " ").trim()
+
     fun parse(raw: String): Command {
-        val t = raw.lowercase().replace(Regex("""[^a-z0-9 ]"""), " ").replace(Regex("""\s+"""), " ").trim()
+        val t = normalise(raw)
         if (t.isEmpty() || t.length > 80) return Command.NoMatch
         if (t == "half an hour timer" || t == "timer for half an hour" || t == "timer half an hour") return Command.Timer(1800)
         (TIMER.matchEntire(t) ?: TIMER_LEAD.matchEntire(t))?.let { m ->

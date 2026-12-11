@@ -53,7 +53,7 @@ class SettingsRepo(private val ctx: Context) {
         )
     }
 
-    suspend fun update(f: (MutablePreferences) -> Unit) { ctx.store.edit(f) }
+    suspend fun update(f: (MutablePreferences) -> Unit) { ctx.store.edit { f(it) } }
     suspend fun setTheme(v: String) = update { it[K.theme] = v }
     suspend fun setFont(v: Float) = update { it[K.font] = v }
     suspend fun setBool(name: String, v: Boolean) = update {

@@ -33,6 +33,7 @@ class ActivityListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         ActivityBus.remove("n:${sbn.key}"); Engine.pending.remove("n:${sbn.key}")
+        Engine.refreshAssistant()
     }
 
     private fun handle(sbn: StatusBarNotification) {
@@ -52,6 +53,7 @@ class ActivityListener : NotificationListenerService() {
             whenWallMs = n.`when`,
             promoted = Build.VERSION.SDK_INT >= 36 && (n.flags and Notification.FLAG_PROMOTED_ONGOING) != 0,
             isMediaStyle = e.containsKey(Notification.EXTRA_MEDIA_SESSION),
+            visibility = n.visibility,
         )
         val a = NotificationMapper.map(facts, packageName, s.assistantPackages, s.showOtherOngoing,
             System.currentTimeMillis(), SystemElapsed.elapsedMs())
@@ -68,7 +70,8 @@ class ActivityListener : NotificationListenerService() {
     private fun matches(a: Notification.Action, words: Regex) = words.containsMatchIn(a.title?.toString().orEmpty())
 
     companion object {
-        private val HANG_UP = Regex("""(?i)\b(hang up|end call|end|decline)\b""")
-        private val STOP = Regex("""(?i)\b(stop|cancel|dismiss|reset)\b""")
+        // Exact phrases only: a bare "End" or "Reset" could be anything (red team F1; Clock's Reset wiped a stopwatch).
+        private val HANG_UP = Regex("""(?i)^\s*(hang up|end call|decline)\s*$""")
+        private val STOP = Regex("""(?i)^\s*(stop|cancel|dismiss)\s*$""")
     }
 }

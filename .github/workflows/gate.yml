@@ -51,8 +51,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: No INTERNET permission in the merged manifest is checked by lint and this grep
+      - name: Dependency verification is on (red team F4)
+        run: test -s gradle/verification-metadata.xml || { echo "::error::gradle/verification-metadata.xml missing (DEPLOY.md step 1)"; exit 1; }
+      - name: Unit tests, lint and a debug build
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: No INTERNET permission in the built APK (merged manifest, every library included; red team F7)
         run: |
-          if grep -n 'android.permission.INTERNET"' app/src/main/AndroidManifest.xml | grep -v 'tools:node="remove"'; then echo "::error::INTERNET permission added"; exit 1; fi
-      - name: Unit tests and lint
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          if "$AAPT2" dump permissions app/build/outputs/apk/debug/app-debug.apk | grep -q 'android.permission.INTERNET'; then echo "::error::INTERNET permission in the APK"; exit 1; fi

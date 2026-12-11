@@ -15,7 +15,14 @@ gradle wrapper --gradle-version 9.3.1 --distribution-type bin
 ./gradlew --version
 ```
 
-Then add `distributionSha256Sum=<value>` to `gradle/wrapper/gradle-wrapper.properties`, taking the value from https://gradle.org/release-checksums/ for gradle-9.3.1-bin.zip.
+`distributionSha256Sum` is already set for gradle-9.3.1-bin.zip (b266d5ff…, from services.gradle.org, 2026-12-11).
+
+Turn on dependency verification, read the diff, and commit the file (CI refuses to build without it):
+
+```bash
+./gradlew --write-verification-metadata sha256 help testDebugUnitTest assembleRelease
+git add gradle/verification-metadata.xml gradle/wrapper/gradle-wrapper.jar
+```
 
 ## 2. One-time: signing key (Brian, at a terminal)
 
@@ -38,7 +45,17 @@ gh secret set CAPSULE_KEY_ALIAS -R bgachichio/pixel-capsule
 gh secret set CAPSULE_KEY_PASSWORD -R bgachichio/pixel-capsule
 ```
 
-In the repo settings, create the `release` environment and add yourself as a required reviewer, so no release builds without your click.
+Create the `release` environment with you as required reviewer and only `v*` tags allowed, so no release is signed without your click:
+
+```bash
+ME=$(gh api user --jq .id)
+gh api -X PUT repos/bgachichio/pixel-capsule/environments/release --input - <<JSON
+{"reviewers":[{"type":"User","id":$ME}],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+JSON
+gh api -X POST repos/bgachichio/pixel-capsule/environments/release/deployment-branch-policies -f name='v*' -f type=tag
+```
+
+Success: Settings, Environments, release shows you as required reviewer and one tag rule `v*`.
 
 ## 4. One-time: Android developer verification
 

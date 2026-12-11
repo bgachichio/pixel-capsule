@@ -32,6 +32,7 @@ class DeviceEvents(private val ctx: Context, private val clock: Clock = SystemEl
                     bloom(BloomKind.CHARGING, if (pct in 0..100) "Charging $pct%" else "Charging")
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> bloom(BloomKind.UNPLUGGED, "Unplugged")
+                Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> refreshLock()
                 AudioManager.RINGER_MODE_CHANGED_ACTION -> when (am.ringerMode) {
                     AudioManager.RINGER_MODE_SILENT -> bloom(BloomKind.RINGER_SILENT, "Silent")
                     AudioManager.RINGER_MODE_VIBRATE -> bloom(BloomKind.RINGER_VIBRATE, "Vibrate")
@@ -56,6 +57,7 @@ class DeviceEvents(private val ctx: Context, private val clock: Clock = SystemEl
             if (enabled) ActivityBus.upsert(LiveActivity("torch", Kind.TORCH, "", "Torch", trailing = "On", startedAtElapsedMs = clock.elapsedMs()))
             else ActivityBus.remove("torch")
         }
+        override fun onTorchModeUnavailable(cameraId: String) { ActivityBus.remove("torch") } // a camera app took it (critic L3)
     }
 
     fun start() {
@@ -63,7 +65,9 @@ class DeviceEvents(private val ctx: Context, private val clock: Clock = SystemEl
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+            addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
         }
+        refreshLock()
         guarded("events.start") {
             ctx.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED)
             am.registerAudioDeviceCallback(devices, main)
@@ -74,6 +78,10 @@ class DeviceEvents(private val ctx: Context, private val clock: Clock = SystemEl
     fun stop() {
         if (!started) return; started = false
         guarded("events.stop") { ctx.unregisterReceiver(receiver); am.unregisterAudioDeviceCallback(devices); cam.unregisterTorchCallback(torch) }
+    }
+
+    private fun refreshLock() {
+        ActivityBus.setLocked(guarded("events.lock") { ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked } ?: true)
     }
 
     private fun bloom(k: BloomKind, label: String) {

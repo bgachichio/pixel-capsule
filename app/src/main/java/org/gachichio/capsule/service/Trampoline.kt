@@ -16,6 +16,9 @@ import org.gachichio.capsule.engine.Engine
 class Trampoline : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Invisible and untouchable, and alive ~0.8 s so the service reaches startForeground while we are
+        // still in front (critic U3). Touches pass straight through to whatever is below.
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         try {
             when (intent?.getStringExtra(EXTRA)) {
                 MEMO -> startForegroundService(Intent(this, MemoService::class.java))
@@ -25,8 +28,7 @@ class Trampoline : Activity() {
         } catch (e: RuntimeException) {
             Diag.warn("trampoline", "could not start ${intent?.getStringExtra(EXTRA)}", e)
         }
-        finish()
-        @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+        window.decorView.postDelayed({ finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }, 800)
     }
 
     companion object {

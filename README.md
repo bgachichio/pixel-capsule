@@ -37,11 +37,13 @@ Updates: install the newer APK over the old one. [Obtainium](https://github.com/
 
 | Permission | Why | When |
 |---|---|---|
-| Accessibility service | The only way an app can draw above the status bar, around the camera. It is told which app is in front (to hide over fullscreen video and the notification shade) and **cannot read your screen** (`canRetrieveWindowContent=false`). | Set up, step 2 |
+| Accessibility service | The only way an app can draw above the status bar, around the camera. It is told which app is in front (to hide over apps you choose, such as YouTube, and to fold away when you open the shade) and **cannot read your screen** (`canRetrieveWindowContent=false`). | Set up, step 2 |
 | Notification access | To see ongoing notifications and media sessions. Text is held in memory only, never written or logged. | Set up, step 3 |
 | Microphone | Voice memos and voice commands, only when you start them | Optional |
 | Location | Trip speed, only while a trip runs | Optional |
 | Notifications | The Stop button while a memo or trip runs | Optional |
+
+Voice commands use only Android's on-device speech recogniser; if it is not installed, voice says so and does nothing. On the lock screen the capsule shows no notification text, and hides activities their app marked secret. Every mirrored activity shows the icon and name of the app it came from, and only Phone, WhatsApp, Telegram, Signal, Meet, Teams and Zoom can show as a call.
 
 Memos are saved in the app's private storage and excluded from backup. Diagnostics (About, Copy) hold package names and error kinds, never notification text.
 

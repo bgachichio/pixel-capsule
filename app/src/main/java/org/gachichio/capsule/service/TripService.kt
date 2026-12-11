@@ -22,11 +22,13 @@ class TripService : Service(), LocationListener {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    @SuppressLint("MissingPermission") // checked by the Studio before the feature can be turned on; guarded here too
+    @SuppressLint("MissingPermission") // checked in start() before the trampoline; guarded here too
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { end(); return START_NOT_STICKY }
         if (lm != null) return START_NOT_STICKY
-        startForeground(ID, Notifications.ongoing(this, "Showing trip speed", ACTION_STOP), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        if (guarded("trip.foreground") { startForeground(ID, Notifications.ongoing(this, "Showing trip speed", ACTION_STOP), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) } == null) {
+            stopSelf(); return START_NOT_STICKY
+        }
         startedAt = SystemElapsed.elapsedMs()
         val ok = guarded("trip.start") {
             lm = getSystemService(LocationManager::class.java).also {
@@ -63,7 +65,15 @@ class TripService : Service(), LocationListener {
 
     companion object {
         const val KEY = "trip"; private const val ID = 42; private const val ACTION_STOP = "stop"
-        fun start(ctx: Context) = Trampoline.go(ctx, Trampoline.TRIP)
+        /** Checks the permission first (critic C4); without it, says so in the capsule and opens Set up. */
+        fun start(ctx: Context) {
+            if (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                ActivityBus.bloom(Bloom(BloomKind.ERROR, "Allow the location first", SystemElapsed.elapsedMs()))
+                guarded("TripService.setup") { ctx.startActivity(android.content.Intent(ctx, org.gachichio.capsule.ui.studio.StudioActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                return
+            }
+            Trampoline.go(ctx, Trampoline.TRIP)
+        }
         fun stop(ctx: Context) { ctx.startService(Notifications.stopIntent(ctx, TripService::class.java, ACTION_STOP)) }
     }
 }

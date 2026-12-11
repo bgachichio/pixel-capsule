@@ -23,7 +23,9 @@ class MemoService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { finish(save = true); return START_NOT_STICKY }
         if (rec != null) return START_NOT_STICKY
-        startForeground(ID, Notifications.ongoing(this, "Recording a memo", ACTION_STOP), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        if (guarded("memo.foreground") { startForeground(ID, Notifications.ongoing(this, "Recording a memo", ACTION_STOP), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) } == null) {
+            stopSelf(); return START_NOT_STICKY
+        }
         val dir = File(filesDir, "memos").apply { mkdirs() }
         val f = File(dir, "memo-" + SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.UK).format(Date()) + ".m4a").also { file = it }
         val ok = guarded("memo.start") {
@@ -62,7 +64,15 @@ class MemoService : Service() {
     companion object {
         const val KEY = "memo"; private const val ID = 41; private const val ACTION_STOP = "stop"
         private const val MAX_MS = 60 * 60 * 1000 // one hour cap keeps a forgotten memo from filling the phone
-        fun start(ctx: Context) = Trampoline.go(ctx, Trampoline.MEMO)
+        /** Checks the permission first (critic C4); without it, says so in the capsule and opens Set up. */
+        fun start(ctx: Context) {
+            if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                ActivityBus.bloom(Bloom(BloomKind.ERROR, "Allow the microphone first", SystemElapsed.elapsedMs()))
+                guarded("MemoService.setup") { ctx.startActivity(android.content.Intent(ctx, org.gachichio.capsule.ui.studio.StudioActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                return
+            }
+            Trampoline.go(ctx, Trampoline.MEMO)
+        }
         fun stop(ctx: Context) { ctx.startService(Notifications.stopIntent(ctx, MemoService::class.java, ACTION_STOP)) }
         fun dir(ctx: Context) = File(ctx.filesDir, "memos")
     }

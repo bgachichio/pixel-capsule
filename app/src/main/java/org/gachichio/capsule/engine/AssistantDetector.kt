@@ -19,11 +19,14 @@ data class AudioSignals(
     val foregroundPkg: String,
     val assistantNotifPkg: String?,   // package of an ongoing assistant notification, if any
     val weAreRecording: Boolean,
+    val mediaPlaying: Boolean = false,          // USAGE_MEDIA audio from anyone
+    val otherAppMediaSession: Boolean = false,  // a media session from a non-assistant app is playing
 )
 
 object AssistantDetector {
     const val KEY_ASSISTANT = "assistant"
     const val KEY_MIC = "mic"
+    const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
 
     fun evaluate(s: AudioSignals, assistants: Set<String>, nowElapsedMs: Long, showMic: Boolean): LiveActivity? {
         val mic = s.otherAppMicActive && !s.weAreRecording
@@ -32,7 +35,11 @@ object AssistantDetector {
             s.assistantNotifPkg != null -> s.assistantNotifPkg
             else -> null
         }
-        val speaking = s.assistantUsagePlaying || (assistantPkg != null && s.voiceCommPlaying)
+        // Media audio is the assistant's voice only when it is in front, is not the Google app (which hosts
+        // Discover), and no music app is playing (critic L1: Spotify over Discover read as "Assistant speaking").
+        val mediaIsVoice = s.mediaPlaying && assistantPkg != null && s.foregroundPkg == assistantPkg &&
+            assistantPkg != GOOGLE_APP && !s.otherAppMediaSession
+        val speaking = s.assistantUsagePlaying || (assistantPkg != null && s.voiceCommPlaying) || mediaIsVoice
         if (assistantPkg != null && (mic || speaking)) {
             val state = when { mic && speaking -> "Live"; mic -> "Listening"; else -> "Speaking" }
             return LiveActivity(

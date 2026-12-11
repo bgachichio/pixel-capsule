@@ -21,6 +21,7 @@ data class NotifFacts(
     val whenWallMs: Long = 0L,
     val promoted: Boolean = false,  // Android 16+ promoted ongoing (system chip shows)
     val isMediaStyle: Boolean = false,
+    val visibility: Int = 0,        // Notification.visibility; private unless the app says otherwise
 )
 
 object NotificationMapper {
@@ -31,6 +32,14 @@ object NotificationMapper {
     val MAPS_PACKAGES = setOf("com.google.android.apps.maps", "com.waze")
     val CLOCK_PACKAGES = setOf("com.google.android.deskclock")
     val DIALER_PACKAGES = setOf("com.google.android.dialer", "com.android.server.telecom")
+    /**
+     * Apps whose call-category notifications become the green call pill. Any other app's "call" is shown only as a
+     * generic ongoing activity with its own icon, so a malicious app cannot fake a phone call (red team F1).
+     */
+    val CALL_PACKAGES = DIALER_PACKAGES + setOf(
+        "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.thoughtcrime.securesms",
+        "com.google.android.apps.tachyon", "com.google.android.apps.meetings", "com.microsoft.teams", "us.zoom.videomeetings",
+    )
     val DEFAULT_ASSISTANTS = setOf(
         "com.google.android.apps.bard",              // Gemini
         "com.google.android.googlequicksearchbox",   // Google app, hosts Gemini overlay and Gemini Live
@@ -63,7 +72,7 @@ object NotificationMapper {
     ): LiveActivity? {
         if (f.pkg == ownPackage) return null
         if (f.isMediaStyle || f.category == "transport") return null
-        if (!f.ongoing && f.category != "call") return null
+        if (!f.ongoing) return null // the listener's default filter is "ongoing" (manifest); this matches it
 
         val title = clean(f.title)
         val text = clean(f.text)
@@ -73,13 +82,13 @@ object NotificationMapper {
         fun base(kind: Kind, trailing: String, actions: List<Action> = listOf(Action.OPEN)) = LiveActivity(
             key = "n:${f.key}", kind = kind, sourcePackage = f.pkg, title = title, detail = text,
             trailing = trailing, progress = pct, actions = actions, systemChipLikely = f.promoted,
-            startedAtElapsedMs = nowElapsedMs,
+            startedAtElapsedMs = nowElapsedMs, lockVisibility = f.visibility.coerceIn(-1, 1),
         )
 
         return when {
             f.pkg in assistants && (f.category == "call" || ASSIST_WORDS.containsMatchIn("$title $text")) ->
                 base(Kind.ASSISTANT, chip.ifEmpty { "Live" }, listOf(Action.OPEN, Action.HANG_UP))
-            f.category == "call" || f.pkg in DIALER_PACKAGES -> base(Kind.CALL, chip, listOf(Action.OPEN, Action.HANG_UP))
+            f.pkg in CALL_PACKAGES && (f.category == "call" || f.pkg in DIALER_PACKAGES) -> base(Kind.CALL, chip, listOf(Action.OPEN, Action.HANG_UP))
                 .copy(countUpFromElapsedMs = if (f.chronometer && !f.countDown) elapsedOfWhen else null)
             f.category == "navigation" || f.pkg in MAPS_PACKAGES ->
                 base(Kind.NAVIGATION, chip.ifEmpty { firstMatch(DISTANCE, title, text) })
@@ -92,6 +101,7 @@ object NotificationMapper {
             }
             pct != null || f.category == "progress" -> base(Kind.PROGRESS, chip.ifEmpty { pct?.let { "${(it * 100).toInt()}%" } ?: "" })
             showOtherOngoing && f.category != "service" -> base(Kind.GENERIC_ONGOING, chip)
+            f.category == "call" -> base(Kind.GENERIC_ONGOING, chip) // an unlisted app's "call": shown plainly, never as a call
             else -> null
         }
     }

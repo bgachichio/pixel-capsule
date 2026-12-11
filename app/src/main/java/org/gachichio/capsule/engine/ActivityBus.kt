@@ -27,5 +27,10 @@ object ActivityBus {
     fun bloom(b: Bloom) { _bloom.value = b }
     fun clearBloom(b: Bloom) { _bloom.compareAndSet(b, null) }
     fun setForeground(pkg: String) { _foreground.value = pkg }
+
+    /** True while the keyguard is up. The capsule then shows no notification text (red team U1). */
+    private val _locked = MutableStateFlow(false)
+    val locked: StateFlow<Boolean> = _locked
+    fun setLocked(v: Boolean) { _locked.value = v }
     fun clearAll() { _activities.value = emptyMap(); _bloom.value = null }
 }

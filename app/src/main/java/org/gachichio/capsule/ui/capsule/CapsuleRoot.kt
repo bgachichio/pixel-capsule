@@ -58,7 +58,7 @@ fun CapsuleRoot(ctx: Context, screen: StateFlow<Screen?>, window: StateFlow<Box>
     val all by ActivityBus.activities.collectAsState()
     val bloom by ActivityBus.bloom.collectAsState()
     val fg by ActivityBus.foreground.collectAsState()
-    val panelReq by Engine.panel.collectAsState()
+    val locked by ActivityBus.locked.collectAsState()
     val art by MediaWatcher.art.collectAsState()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val haptics = LocalHapticFeedback.current
@@ -68,26 +68,38 @@ fun CapsuleRoot(ctx: Context, screen: StateFlow<Screen?>, window: StateFlow<Box>
 
     val snoozed by Engine.snoozed.collectAsState()
     val minuteTick = rememberNow(snoozed.isNotEmpty()) / 60_000 // re-check snoozes once a minute
-    val list = remember(all, settings, snoozed, minuteTick) { Engine.visible(all, settings, snoozed) }
+    // Locked: secret activities vanish, private ones lose their text (red team U1).
+    val list = remember(all, settings, snoozed, minuteTick, locked) {
+        Engine.visible(all, settings, snoozed).filter { !locked || it.lockVisibility >= 0 }
+            .map { if (locked && it.lockVisibility == 0) it.copy(title = "", detail = "", trailing = "") else it }
+    }
     var mode by remember { mutableStateOf(Mode.COMPACT) }
     var index by remember { mutableIntStateOf(0) }
-    LaunchedEffect(panelReq) { if (panelReq > 0) mode = Mode.PANEL }
+    LaunchedEffect(Unit) { Engine.panel.collect { if (!ActivityBus.locked.value) mode = Mode.PANEL } }
+    DisposableEffect(voice) { onDispose { voice.cancel() } } // critic L6
+    // Shade or Quick Settings opened: fold back to compact so the card never sits over them. The capsule itself
+    // stays, as iPhone's does over Notification Centre (critic L2: hiding on SystemUI got stuck hidden).
+    LaunchedEffect(fg) { if (fg == "com.android.systemui" && mode == Mode.EXPANDED) mode = Mode.COMPACT }
+    LaunchedEffect(locked) { if (locked) { mode = Mode.COMPACT; voice.cancel() } }
     LaunchedEffect(list.size) { if (index >= list.size) index = 0; if (list.isEmpty() && mode == Mode.EXPANDED) mode = Mode.COMPACT }
 
-    val hidden = (settings.hideInLandscape && landscape) || fg == "com.android.systemui" || fg in settings.hideWhileOpen
+    val hidden = (settings.hideInLandscape && landscape) || fg in settings.hideWhileOpen
     val primary = list.getOrNull(index)
     val second = list.firstOrNull { it != primary }
     val showBloom = bloom != null && settings.blooms && mode == Mode.COMPACT
     val rightOnly = primary?.systemChipLikely == true
 
+    val twoUp = mode == Mode.COMPACT && !showBloom && second != null && !rightOnly && !hidden
+    val split = if (twoUp) Geometry.split(s, tuning) else null
     val target: Box? = when {
         hidden -> null
         mode == Mode.PANEL -> Geometry.expanded(s, tuning, 184f)
         mode == Mode.EXPANDED && primary != null -> Geometry.expanded(s, tuning, expandedHeight(primary))
+        split != null -> split.first
         showBloom || primary != null -> Geometry.compact(s, tuning, rightOnly)
         else -> null
     }
-    val sat = if (target != null && mode == Mode.COMPACT && !showBloom && second != null) Geometry.satellite(s, tuning, target) else null
+    val sat = split?.second
     val windowBox = when { target == null -> null; sat != null -> Box(target.x, target.y, sat.x + sat.w - target.x, target.h); else -> target }
     LaunchedEffect(windowBox) { place(windowBox) }
     if (target == null) return
@@ -110,7 +122,7 @@ fun CapsuleRoot(ctx: Context, screen: StateFlow<Screen?>, window: StateFlow<Box>
                 .background(Color.Black)
                 .semantics(mergeDescendants = true) {
                     role = Role.Button
-                    contentDescription = describe(primary, bloom, mode, list.size)
+                    contentDescription = describe(primary, bloom, mode, list.size, primary?.let { AppIcons.label(ctx, it.sourcePackage) })
                     if (list.size > 1) stateDescription = "${index + 1} of ${list.size}"
                 }
                 .pointerInput(primary?.key, mode) {
@@ -122,7 +134,7 @@ fun CapsuleRoot(ctx: Context, screen: StateFlow<Screen?>, window: StateFlow<Box>
                             }
                         },
                         onLongPress = {
-                            if (mode == Mode.COMPACT && primary != null) {
+                            if (mode == Mode.COMPACT && primary != null && !locked) {
                                 if (settings.haptics) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 mode = Mode.EXPANDED
                             } else { mode = Mode.COMPACT; voice.cancel() }
@@ -146,9 +158,9 @@ fun CapsuleRoot(ctx: Context, screen: StateFlow<Screen?>, window: StateFlow<Box>
         ) {
             when {
                 mode == Mode.PANEL -> Panel(ctx, settings.pinnedApps, voice, voiceState) { mode = Mode.COMPACT; voice.cancel() }
-                mode == Mode.EXPANDED && primary != null -> Expanded(ctx, primary, art[primary.sourcePackage]) { mode = Mode.COMPACT }
-                showBloom -> Compact(s, settings.fontScale, null, bloom, null, rightOnly)
-                primary != null -> Compact(s, settings.fontScale, primary, null, art[primary.sourcePackage], rightOnly)
+                mode == Mode.EXPANDED && primary != null -> Expanded(ctx, primary, art[primary.sourcePackage] ?: AppIcons.get(ctx, primary.sourcePackage)) { mode = Mode.COMPACT }
+                showBloom -> Compact(s, settings.fontScale, null, bloom, null, rightOnly, target)
+                primary != null -> Compact(s, settings.fontScale, primary, null, art[primary.sourcePackage] ?: AppIcons.get(ctx, primary.sourcePackage), rightOnly, target)
             }
         }
         if (sat != null && second != null) {
@@ -158,7 +170,7 @@ fun CapsuleRoot(ctx: Context, screen: StateFlow<Screen?>, window: StateFlow<Box>
                     .semantics { contentDescription = "Also running: ${label(second.kind)} ${second.title}"; role = Role.Button }
                     .clickable { index = list.indexOf(second).coerceAtLeast(0) },
                 contentAlignment = Alignment.Center,
-            ) { KindMark(second, art[second.sourcePackage], (sat.w * 0.62f)) }
+            ) { KindMark(second, art[second.sourcePackage] ?: AppIcons.get(ctx, second.sourcePackage), (sat.w * 0.62f)) }
         }
     }
 }
@@ -175,11 +187,11 @@ fun label(k: Kind) = when (k) {
     Kind.MEDIA -> "Now playing"; Kind.TRIP -> "Trip"; Kind.PROGRESS -> "Progress"; Kind.TORCH -> "Torch"; Kind.GENERIC_ONGOING -> "Running"
 }
 
-private fun describe(a: LiveActivity?, b: Bloom?, m: Mode, n: Int): String = when {
+private fun describe(a: LiveActivity?, b: Bloom?, m: Mode, n: Int, from: String? = null): String = when {
     m == Mode.PANEL -> "Capsule launcher"
     b != null && a == null -> b.label
     a == null -> "Capsule"
-    else -> "${label(a.kind)}: ${a.title} ${a.trailing}".trim() +
+    else -> "${label(a.kind)}${from?.let { " from $it" } ?: ""}: ${a.title} ${a.trailing}".trim() +
         (if (m == Mode.COMPACT) ". Tap to open, hold to expand, swipe up to hide for 10 minutes" + (if (n > 1) ", swipe sideways for the next" else "") else "")
 }
 
@@ -200,15 +212,19 @@ fun liveText(a: LiveActivity, now: Long): String = when {
 }
 
 @Composable
-private fun Compact(s: Screen, fontScale: Float, a: LiveActivity?, b: Bloom?, art: Bitmap?, rightOnly: Boolean) {
+private fun Compact(s: Screen, fontScale: Float, a: LiveActivity?, b: Bloom?, art: Bitmap?, rightOnly: Boolean, box: Box) {
     val accent = Color(a?.kind?.argb ?: bloomColour(b))
     val now = rememberNow(a?.countdownToElapsedMs != null || a?.countUpFromElapsedMs != null)
     val cutW = s.cutoutRightDp - s.cutoutLeftDp
     Box(Modifier.fillMaxSize()) {
         a?.progress?.let { p -> ProgressRing(p, accent) }
-        Row(Modifier.fillMaxSize().padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!rightOnly) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+        // Zones are measured from the cutout, not split evenly, so the gap always sits over the camera
+        // even when the pill is off-centre (two activities, or right-only beside a Live Update chip).
+        val leftW = (s.cutoutLeftDp - 2f - box.x - 7f).coerceAtLeast(0f)
+        // Right-only starts at the cutout edge minus PAD, so 3 dp of padding puts the gap exactly on the hole.
+        Row(Modifier.fillMaxSize().padding(start = if (rightOnly) 3.dp else 7.dp, end = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!rightOnly && leftW > 0f) {
+                Box(Modifier.width(leftW.dp), contentAlignment = Alignment.CenterStart) {
                     if (a != null) KindMark(a, art, 20f) else Glyph(G.DOT, accent, 18.dp)
                 }
             }
@@ -233,7 +249,8 @@ private fun bloomColour(b: Bloom?): Long = when (b?.kind) {
 @Composable
 fun KindMark(a: LiveActivity, art: Bitmap?, sizeDp: Float) {
     val c = Color(a.kind.argb)
-    if (art != null) {
+    // Assistant keeps its orb: it comes only from apps on the user's own assistant list, not from free text.
+    if (art != null && a.kind != Kind.ASSISTANT) {
         Image(art.asImageBitmap(), null, Modifier.size(sizeDp.dp).clip(RoundedCornerShape((sizeDp * .28f).dp)), contentScale = ContentScale.Crop)
         return
     }
@@ -297,6 +314,7 @@ private fun Expanded(ctx: Context, a: LiveActivity, art: Bitmap?, collapse: () -
             Column(Modifier.weight(1f)) {
                 Text(a.title.ifEmpty { label(a.kind) }, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (a.detail.isNotEmpty()) Text(a.detail, color = Color.White.copy(alpha = .62f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                AppIcons.label(ctx, a.sourcePackage)?.let { Text("from $it", color = Color.White.copy(alpha = .45f), fontSize = 11.sp, maxLines = 1) }
             }
             Text(liveText(a, now), color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -351,7 +369,7 @@ private fun Panel(ctx: Context, pinned: List<String>, voice: VoiceController, vs
         val status = when (vs) {
             VoiceController.State.Idle -> "Say \"timer 5 minutes\", \"torch on\", \"next song\", \"open Maps\""
             VoiceController.State.Listening -> "Listening…"
-            is VoiceController.State.Pending -> "\"${vs.heard}\" runs in 3 s"
+            is VoiceController.State.Pending -> "${vs.target}, in 3 s"
             is VoiceController.State.Failed -> vs.message
         }
         Text(status, color = Color.White.copy(alpha = .8f), fontSize = 13.sp, maxLines = 2,

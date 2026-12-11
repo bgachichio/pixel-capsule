@@ -1,5 +1,5 @@
-# Builds a signed APK when a version tag is pushed and attaches it, with its SHA-256, to a GitHub Release.
-# Only this workflow reads the signing secrets; it runs only on tags Brian pushes, never on pull requests.
+# Release in three jobs (red team F4, F6): build with no secrets; sign with only apksigner, no Gradle, in the
+# `release` environment (required reviewer); publish with contents:write and no secrets.
 name: release
 
 on:
@@ -9,41 +9,87 @@ on:
 permissions: {}
 
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment: release          # add a required reviewer on this environment in repo settings (DEPLOY.md)
     permissions:
-      contents: write             # to create the release
+      contents: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: The tag must point at a commit on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - uses: gradle/actions/wrapper-validation@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: "17"
-      - name: Test, then build the signed release
+      - name: Test, lint and build an unsigned release (no secrets in this job)
+        run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
+      - name: No INTERNET permission in the built APK
+        run: |
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          if "$AAPT2" dump permissions app/build/outputs/apk/release/app-release-unsigned.apk | grep -q 'android.permission.INTERNET'; then echo "::error::INTERNET permission in the APK"; exit 1; fi
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 1
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: unsigned
+      - name: Sign with apksigner only
         env:
           KEYSTORE_B64: ${{ secrets.CAPSULE_KEYSTORE_B64 }}
-          CAPSULE_KEYSTORE_PASSWORD: ${{ secrets.CAPSULE_KEYSTORE_PASSWORD }}
-          CAPSULE_KEY_ALIAS: ${{ secrets.CAPSULE_KEY_ALIAS }}
-          CAPSULE_KEY_PASSWORD: ${{ secrets.CAPSULE_KEY_PASSWORD }}
+          KS_PASS: ${{ secrets.CAPSULE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CAPSULE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.CAPSULE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
-          export CAPSULE_KEYSTORE="$RUNNER_TEMP/upload.jks"
-          printf '%s' "$KEYSTORE_B64" | base64 -d > "$CAPSULE_KEYSTORE"
-          ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
-          rm -f "$CAPSULE_KEYSTORE"
+          KS="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$KS"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -p -f 4 app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out signed.apk aligned.apk
+          rm -f "$KS"
+          "$BT/apksigner" verify --print-certs signed.apk | grep -i "SHA-256"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: signed
+          path: signed.apk
+          retention-days: 1
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: signed
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          cp app/build/outputs/apk/release/app-release.apk "pixel-capsule-${TAG}.apk"
+          mv signed.apk "pixel-capsule-${TAG}.apk"
           sha256sum "pixel-capsule-${TAG}.apk" > "pixel-capsule-${TAG}.apk.sha256"
           gh release create "$TAG" "pixel-capsule-${TAG}.apk" "pixel-capsule-${TAG}.apk.sha256" \
             --title "Pixel Capsule ${TAG}" --notes-file CHANGELOG.md --verify-tag

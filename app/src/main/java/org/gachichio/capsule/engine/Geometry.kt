@@ -21,8 +21,14 @@ data class Tuning(val offsetXDp: Float = 0f, val offsetYDp: Float = 0f, val scal
  */
 object Geometry {
     const val SIDE_MAX_DP = 64f
-    const val MAX_SHARE_OF_HALF = 0.36f
     const val PAD_DP = 5f
+    /**
+     * Space kept clear for the clock (left) and for Wi-Fi, signal and battery with its percentage (right).
+     * Android does not report where its icons are, so these are estimates from the Pixel layout; the user's
+     * Size slider shrinks the capsule if a phone needs more. Replaces a half-screen share (critic L7).
+     */
+    const val LEFT_RESERVE_DP = 64f
+    const val RIGHT_RESERVE_DP = 112f
 
     fun cutoutCenterX(s: Screen) = (s.cutoutLeftDp + s.cutoutRightDp) / 2f
     fun cutoutCenterY(s: Screen) = (s.cutoutTopDp + s.cutoutBottomDp) / 2f
@@ -35,20 +41,26 @@ object Geometry {
 
     fun compact(s: Screen, t: Tuning, rightOnly: Boolean = false): Box {
         val h = capsuleHeight(s, t)
-        val half = s.widthDp / 2f
-        val side = minOf(SIDE_MAX_DP * t.scale, half * MAX_SHARE_OF_HALF)
+        val side = minOf(SIDE_MAX_DP * t.scale,
+            s.cutoutLeftDp - LEFT_RESERVE_DP - PAD_DP,
+            s.widthDp - RIGHT_RESERVE_DP - s.cutoutRightDp - PAD_DP).coerceAtLeast(h / 2)
         val cutW = s.cutoutRightDp - s.cutoutLeftDp
-        return if (!rightOnly) centred(s, t, cutW + 2 * PAD_DP + 2 * side, h)
-        else {
-            val left = s.cutoutLeftDp - PAD_DP + t.offsetXDp
-            Box(left, cutoutCenterY(s) - h / 2 + t.offsetYDp, cutW + 2 * PAD_DP + side, h)
-        }
+        val b = if (!rightOnly) centred(s, t, cutW + 2 * PAD_DP + 2 * side, h)
+        else Box(s.cutoutLeftDp - PAD_DP + t.offsetXDp, cutoutCenterY(s) - h / 2 + t.offsetYDp, cutW + 2 * PAD_DP + side, h)
+        return clampX(s, b)
     }
 
-    /** The small circle for a second activity, beside the compact pill on the right. */
-    fun satellite(s: Screen, t: Tuning, pill: Box): Box {
+    const val SAT_GAP_DP = 6f
+
+    /**
+     * Two activities: the pill gives up part of its right zone so pill + gap + circle end exactly where a single
+     * pill would. The mock-up showed the old layout (circle added outside) covering the battery icons by 18 dp.
+     */
+    fun split(s: Screen, t: Tuning): Pair<Box, Box> {
+        val one = compact(s, t)
         val h = capsuleHeight(s, t)
-        return Box(pill.x + pill.w + 6f, pill.y, h, h)
+        val pill = Box(one.x, one.y, (one.w - h - SAT_GAP_DP).coerceAtLeast(h * 2), one.h)
+        return pill to Box(pill.x + pill.w + SAT_GAP_DP, one.y, h, h)
     }
 
     fun expanded(s: Screen, t: Tuning, contentHeightDp: Float): Box {
@@ -59,10 +71,13 @@ object Geometry {
     private fun centred(s: Screen, t: Tuning, w: Float, h: Float) =
         Box(cutoutCenterX(s) - w / 2 + t.offsetXDp, cutoutCenterY(s) - h / 2 + t.offsetYDp, w, h)
 
-    /** True if the box stays clear of the outer 22% of each half, where the clock and system icons sit. */
-    fun clearOfEdges(s: Screen, b: Box): Boolean {
-        val half = s.widthDp / 2f
-        val margin = half * (1 - MAX_SHARE_OF_HALF) - (s.cutoutRightDp - s.cutoutLeftDp) / 2f - PAD_DP
-        return b.x >= margin - 0.5f && b.x + b.w <= s.widthDp - margin + 0.5f
+    /** The user's left-right nudge never pushes the capsule into the reserves. */
+    private fun clampX(s: Screen, b: Box): Box {
+        val maxX = s.widthDp - RIGHT_RESERVE_DP - b.w
+        return if (maxX < LEFT_RESERVE_DP) b else b.copy(x = b.x.coerceIn(LEFT_RESERVE_DP, maxX))
     }
+
+    /** True if the box stays out of the clock and system-icon reserves. */
+    fun clearOfEdges(s: Screen, b: Box): Boolean =
+        b.x >= LEFT_RESERVE_DP - 0.01f && b.x + b.w <= s.widthDp - RIGHT_RESERVE_DP + 0.01f
 }

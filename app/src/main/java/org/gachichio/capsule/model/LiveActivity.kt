@@ -42,4 +42,6 @@ data class LiveActivity(
     val priority: Int = kind.defaultPriority,
     val systemChipLikely: Boolean = false, // Android 16+ promoted Live Update: the system chip may also show
     val startedAtElapsedMs: Long = 0L,
+    /** Notification.visibility: 1 public, 0 private, -1 secret. On the lock screen private shows no text, secret shows nothing. */
+    val lockVisibility: Int = 1,
 )

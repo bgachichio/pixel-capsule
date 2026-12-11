@@ -39,8 +39,8 @@ object Engine {
     private var assistantJob: Job? = null
 
     /** Bumped by the Quick Settings tile; the capsule opens its launcher panel on each change. */
-    val panel = MutableStateFlow(0)
-    fun openPanel() { panel.value = panel.value + 1 }
+    val panel = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    fun openPanel() { panel.tryEmit(Unit) }
 
     data class Intents(val open: PendingIntent?, val hangUp: PendingIntent?, val stop: PendingIntent?)
     /** In-memory only. Cleared when the listener disconnects. */
@@ -72,11 +72,12 @@ object Engine {
         val a = audio ?: return
         val s = settings.value
         val st = a.state.value
-        val notifPkg = ActivityBus.activities.value.values
-            .firstOrNull { it.kind == Kind.ASSISTANT && it.key.startsWith("n:") }?.sourcePackage
+        val acts = ActivityBus.activities.value.values
+        val notifPkg = acts.firstOrNull { it.kind == Kind.ASSISTANT && it.key.startsWith("n:") }?.sourcePackage
+        val otherMedia = acts.any { it.kind == Kind.MEDIA && it.trailing == "playing" && it.sourcePackage !in s.assistantPackages }
         val result = AssistantDetector.evaluate(
             AudioSignals(st.otherMic, st.assistantPlaying, st.voiceCommPlaying, ActivityBus.foreground.value, notifPkg,
-                weAreRecording = a.ownRecordingSessions > 0),
+                weAreRecording = a.ownRecordingSessions > 0, mediaPlaying = st.mediaPlaying, otherAppMediaSession = otherMedia),
             s.assistantPackages, SystemElapsed.elapsedMs(), s.showMicInUse,
         )
         ActivityBus.remove(AssistantDetector.KEY_ASSISTANT); ActivityBus.remove(AssistantDetector.KEY_MIC)
@@ -104,7 +105,7 @@ object Engine {
                 Action.PREVIOUS -> media?.controllerFor(a.sourcePackage)?.transportControls?.skipToPrevious()
                 Action.HANG_UP -> pending[a.key]?.hangUp?.let { send(ctx, it) } ?: Diag.warn("hangup", "no hang-up action in ${a.sourcePackage}")
                 Action.STOP -> when (a.key) {
-                    "stopwatch" -> ActivityBus.remove("stopwatch")
+                    "stopwatch", "test" -> ActivityBus.remove(a.key)
                     "memo" -> MemoService.stop(ctx)
                     "trip" -> TripService.stop(ctx)
                     else -> pending[a.key]?.stop?.let { send(ctx, it) } ?: open(ctx, a)
@@ -155,13 +156,25 @@ object Engine {
         cm.setTorchMode(id, on)
     }
 
-    /** Finds an installed app by its label for "open <name>": exact match first, then prefix. */
-    fun findApp(ctx: Context, name: String): String? {
+    /** Finds an installed app by its label for "open <name>". Pure part is [pickApp]; this adds the package list. */
+    fun findApp(ctx: Context, name: String): Pair<String, String>? {
         val pm = ctx.packageManager
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .map { it.activityInfo.packageName to it.loadLabel(pm).toString().lowercase() }
-        val n = name.lowercase()
-        return apps.firstOrNull { it.second == n }?.first ?: apps.firstOrNull { it.second.startsWith(n) }?.first
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }.distinctBy { it.first }
+        return pickApp(apps, name, settings.value.pinnedApps)
+    }
+
+    /**
+     * Pinned apps win; then one exact label match; then one prefix match. Two or more candidates is no match:
+     * the user is asked to say the full name, never handed whichever came first (red team F2).
+     */
+    fun pickApp(apps: List<Pair<String, String>>, spoken: String, pinned: List<String>): Pair<String, String>? {
+        val n = VoiceGrammar.normalise(spoken)
+        if (n.isEmpty()) return null
+        val norm = apps.map { Triple(it.first, it.second, VoiceGrammar.normalise(it.second)) }
+        norm.filter { it.first in pinned && it.third == n }.singleOrNull()?.let { return it.first to it.second }
+        norm.filter { it.third == n }.let { if (it.size == 1) return it[0].first to it[0].second; if (it.size > 1) return null }
+        return norm.filter { it.third.startsWith(n) }.singleOrNull()?.let { it.first to it.second }
     }
 
     fun execute(ctx: Context, c: Command) {
@@ -180,7 +193,7 @@ object Engine {
                 Command.MemoStop -> MemoService.stop(ctx)
                 Command.TripStart -> TripService.start(ctx)
                 Command.TripStop -> TripService.stop(ctx)
-                is Command.Open -> findApp(ctx, c.appName)?.let { launchPackage(ctx, it) } ?: Diag.warn("open", "no app named that")
+                is Command.Open -> findApp(ctx, c.appName)?.let { launchPackage(ctx, it.first) } ?: Diag.warn("open", "no single app matched")
                 Command.NoMatch -> Unit
             }
         }

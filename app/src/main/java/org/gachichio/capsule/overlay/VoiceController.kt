@@ -24,7 +24,8 @@ class VoiceController(private val ctx: Context) {
     sealed interface State {
         data object Idle : State
         data object Listening : State
-        data class Pending(val heard: String, val command: Command, val runsAtUptimeMs: Long) : State
+        /** [target] is what will actually happen, e.g. "Opens M-PESA (com.safaricom.mpesa.lifestyle)". */
+        data class Pending(val heard: String, val command: Command, val target: String, val runsAtUptimeMs: Long) : State
         data class Failed(val message: String) : State
     }
 
@@ -35,9 +36,12 @@ class VoiceController(private val ctx: Context) {
     private var runToken: Runnable? = null
 
     fun listen() {
-        if (!SpeechRecognizer.isRecognitionAvailable(ctx)) { fail("Speech recognition is not available on this phone"); return }
+        // On-device only, so the README's "nothing leaves the phone" holds for voice too (red team F3).
+        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) {
+            fail("On-device speech is off. Settings, System, Languages, On-device speech recognition"); return
+        }
         cancel()
-        val r = SpeechRecognizer.createSpeechRecognizer(ctx).also { recognizer = it }
+        val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx).also { recognizer = it }
         Engine.audio?.let { it.ownRecordingSessions++ }
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
@@ -45,8 +49,14 @@ class VoiceController(private val ctx: Context) {
                 val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 val cmd = VoiceGrammar.parse(heard)
                 if (cmd == Command.NoMatch) { fail("Didn't catch a command"); return }
+                val target = when (cmd) {
+                    is Command.Open -> Engine.findApp(ctx, cmd.appName)?.let { "Opens ${it.second} (${it.first})" }
+                        ?: run { fail("No single app is called that. Say its full name"); return }
+                    is Command.Timer -> "Sets a ${org.gachichio.capsule.engine.formatMmSs(cmd.seconds * 1000L)} timer in Clock"
+                    else -> cmd.toString()
+                }
                 val at = android.os.SystemClock.uptimeMillis() + 3000
-                _state.value = State.Pending(heard.take(60), cmd, at)
+                _state.value = State.Pending(heard.take(60), cmd, target, at)
                 runToken = Runnable { Engine.execute(ctx, cmd); _state.value = State.Idle }.also { main.postAtTime(it, at) }
             }
             override fun onError(error: Int) { release(); fail(if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "Allow the microphone in Pixel Capsule" else "Didn't catch that") }
@@ -61,7 +71,6 @@ class VoiceController(private val ctx: Context) {
         _state.value = State.Listening
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
     }
 
