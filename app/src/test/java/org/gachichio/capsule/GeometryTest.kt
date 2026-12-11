@@ -53,4 +53,15 @@ class SplitGeometryTest {
             assertTrue("pill still wraps the cutout", pill.x + pill.w >= s.cutoutRightDp)
         }
     }
+
+    /** Measured on the Pixel 9 Pro over adb, 2026-12-11: 98 px hole centred at (640, 102) px at density 3. */
+    @Test fun realPixel9ProHoleGivesAPillNotABar() {
+        val real = Screen(1280f / 3, 591f / 3, 53f / 3, 689f / 3, 151f / 3)
+        val t = org.gachichio.capsule.engine.Tuning()
+        val h = Geometry.capsuleHeight(real, t)
+        assertTrue("height $h", h in 40f..46f)
+        val c = Geometry.compact(real, t)
+        assertTrue(Geometry.clearOfEdges(real, c))
+        assertEquals(Geometry.cutoutCenterX(real), c.x + c.w / 2, 0.5f)
+    }
 }

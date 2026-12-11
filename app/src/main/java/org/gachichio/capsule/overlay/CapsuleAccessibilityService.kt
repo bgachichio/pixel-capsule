@@ -129,7 +129,13 @@ class CapsuleAccessibilityService : AccessibilityService() {
         val d = resources.displayMetrics.density
         val ins = m.windowInsets
         val sb = ins.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top / d
-        val r = ins.displayCutout?.boundingRectTop?.takeUnless { it.isEmpty }
+        // The bounding box can span the whole status bar (Pixel 9 Pro: 0 to 204 px), so read the hole's real shape
+        // from the cutout path and keep the box only as a fallback (measured on the phone 2026-12-11).
+        val cut = ins.displayCutout
+        val r = cut?.cutoutPath?.let { p ->
+            val f = android.graphics.RectF(); p.computeBounds(f, true)
+            f.takeUnless { it.isEmpty || it.top > sb * d }?.let { android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
+        } ?: cut?.boundingRectTop?.takeUnless { it.isEmpty }
         val w = m.bounds.width() / d
         _screen.value = if (r != null) Screen(w, r.left / d, r.top / d, r.right / d, r.bottom / d)
         else { // no top cutout (landscape, or a phone without one): a virtual one in the middle of the status bar
