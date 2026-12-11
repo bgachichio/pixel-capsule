@@ -42,16 +42,15 @@ object AssistantDetector {
         val speaking = s.assistantUsagePlaying || (assistantPkg != null && s.voiceCommPlaying) || mediaIsVoice
         if (assistantPkg != null && (mic || speaking)) {
             val state = when { mic && speaking -> "Live"; mic -> "Listening"; else -> "Speaking" }
+            // Android never says which app holds the mic. Placed only by "in front", the card says exactly that,
+            // so a recorder behind the assistant is not passed off as it (fresh red team S6).
+            val how = if (s.assistantNotifPkg == assistantPkg) "" else if (mic) "Microphone in use while it is in front" else ""
             return LiveActivity(
                 key = KEY_ASSISTANT, kind = Kind.ASSISTANT, sourcePackage = assistantPkg,
-                title = state, trailing = state, actions = listOf(Action.OPEN), startedAtElapsedMs = nowElapsedMs,
+                title = state, detail = how, trailing = state, actions = listOf(Action.OPEN), startedAtElapsedMs = nowElapsedMs,
             )
         }
-        if (s.assistantUsagePlaying) {
-            // Android said "assistant audio" but no app is placed: show it unnamed rather than guess.
-            return LiveActivity(KEY_ASSISTANT, Kind.ASSISTANT, "", "Assistant speaking", trailing = "Speaking",
-                actions = emptyList(), startedAtElapsedMs = nowElapsedMs)
-        }
+        // Assistant-usage audio with no app placed shows nothing named: never an unnamed orb (fresh red team S6).
         if (mic && showMic) {
             return LiveActivity(KEY_MIC, Kind.MIC_IN_USE, "", "Microphone in use", trailing = "Mic",
                 actions = emptyList(), startedAtElapsedMs = nowElapsedMs)

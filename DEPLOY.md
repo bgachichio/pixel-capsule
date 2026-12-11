@@ -20,7 +20,7 @@ gradle wrapper --gradle-version 9.3.1 --distribution-type bin
 Turn on dependency verification, read the diff, and commit the file (CI refuses to build without it):
 
 ```bash
-./gradlew --write-verification-metadata sha256 help testDebugUnitTest assembleRelease
+./gradlew --write-verification-metadata sha256 help testDebugUnitTest testReleaseUnitTest lintDebug lintRelease assembleDebug assembleRelease
 git add gradle/verification-metadata.xml gradle/wrapper/gradle-wrapper.jar
 ```
 
@@ -38,11 +38,14 @@ Back up `upload.jks` and its password offline. A lost key means every user must 
 
 ## 3. One-time: GitHub secrets (Brian; each prompts for the value, nothing is echoed)
 
+Create the `release` environment first (below). The secrets are **environment** secrets, so only the reviewed sign job can read them; a workflow on any other branch cannot (fresh red team S3).
+
 ```bash
-base64 -w0 ~/secrets/pixel-capsule/upload.jks | gh secret set CAPSULE_KEYSTORE_B64 -R bgachichio/pixel-capsule
-gh secret set CAPSULE_KEYSTORE_PASSWORD -R bgachichio/pixel-capsule
-gh secret set CAPSULE_KEY_ALIAS -R bgachichio/pixel-capsule
-gh secret set CAPSULE_KEY_PASSWORD -R bgachichio/pixel-capsule
+base64 -w0 ~/secrets/pixel-capsule/upload.jks | gh secret set CAPSULE_KEYSTORE_B64 --env release -R bgachichio/pixel-capsule
+gh secret set CAPSULE_KEYSTORE_PASSWORD --env release -R bgachichio/pixel-capsule
+gh secret set CAPSULE_KEY_ALIAS --env release -R bgachichio/pixel-capsule
+gh secret set CAPSULE_KEY_PASSWORD --env release -R bgachichio/pixel-capsule
+gh secret list -R bgachichio/pixel-capsule          # success: prints nothing (no repository secrets)
 ```
 
 Create the `release` environment with you as required reviewer and only `v*` tags allowed, so no release is signed without your click:
@@ -66,6 +69,8 @@ keytool -list -v -keystore ~/secrets/pixel-capsule/upload.jks -alias capsule | g
 ```
 
 Until enforcement reaches Kenya, nothing changes; `adb install` stays exempt.
+
+Put the same SHA-256 in README.md, section Install, so a first install can be checked against a value that did not come from the release pipeline (fresh red team S8).
 
 ## 5. Release
 

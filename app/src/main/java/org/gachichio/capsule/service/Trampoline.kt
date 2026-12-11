@@ -21,8 +21,9 @@ class Trampoline : Activity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         try {
             when (intent?.getStringExtra(EXTRA)) {
-                MEMO -> startForegroundService(Intent(this, MemoService::class.java))
-                TRIP -> startForegroundService(Intent(this, TripService::class.java))
+                // Re-checked here: a service started without its permission would crash on startForeground (C3).
+                MEMO -> if (has(android.Manifest.permission.RECORD_AUDIO)) startForegroundService(Intent(this, MemoService::class.java))
+                TRIP -> if (has(android.Manifest.permission.ACCESS_FINE_LOCATION)) startForegroundService(Intent(this, TripService::class.java))
                 PANEL -> Engine.openPanel()
             }
         } catch (e: RuntimeException) {
@@ -30,6 +31,8 @@ class Trampoline : Activity() {
         }
         window.decorView.postDelayed({ finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }, 800)
     }
+
+    private fun has(p: String) = checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     companion object {
         const val EXTRA = "what"; const val MEMO = "memo"; const val TRIP = "trip"; const val PANEL = "panel"

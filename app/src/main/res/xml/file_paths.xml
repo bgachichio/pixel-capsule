@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the memos folder is ever shareable, and only by a tap that grants read access to one file. -->
+<paths><files-path name="memos" path="memos/" /></paths>

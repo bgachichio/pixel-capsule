@@ -68,10 +68,11 @@ fun CapsuleRoot(ctx: Context, screen: StateFlow<Screen?>, window: StateFlow<Box>
 
     val snoozed by Engine.snoozed.collectAsState()
     val minuteTick = rememberNow(snoozed.isNotEmpty()) / 60_000 // re-check snoozes once a minute
-    // Locked: secret activities vanish, private ones lose their text (red team U1).
+    // Locked: secret activities vanish and every other one loses its text; only live counters (timer, call
+    // time) still tick (fresh red team S1). The kind mark and colour stay, as on iPhone's lock screen.
     val list = remember(all, settings, snoozed, minuteTick, locked) {
         Engine.visible(all, settings, snoozed).filter { !locked || it.lockVisibility >= 0 }
-            .map { if (locked && it.lockVisibility == 0) it.copy(title = "", detail = "", trailing = "") else it }
+            .map { if (locked) it.copy(title = "", detail = "", trailing = "") else it }
     }
     var mode by remember { mutableStateOf(Mode.COMPACT) }
     var index by remember { mutableIntStateOf(0) }
@@ -129,7 +130,8 @@ fun CapsuleRoot(ctx: Context, screen: StateFlow<Screen?>, window: StateFlow<Box>
                     detectTapGestures(
                         onTap = {
                             when (mode) {
-                                Mode.COMPACT -> primary?.let { Engine.perform(ctx, it, Action.OPEN) }
+                                // No tap action behind the keyguard (fresh red team S2): unlock first, like a notification.
+                                Mode.COMPACT -> if (!locked) primary?.let { Engine.perform(ctx, it, Action.OPEN) }
                                 Mode.EXPANDED, Mode.PANEL -> Unit // buttons inside handle taps
                             }
                         },

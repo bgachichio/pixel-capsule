@@ -35,6 +35,7 @@ fun ActivitiesScreen() {
             ListItem(headlineContent = { Text("Trip speed") }, supportingContent = { Text("GPS speed and distance in the capsule") },
                 trailingContent = { Row { TextButton(onClick = { TripService.start(ctx) }) { Text("Start") }; TextButton(onClick = { TripService.stop(ctx) }) { Text("Stop") } } })
         }
+        MemosSection()
         Section("AI assistants") {
             Note("When one of these is listening or speaking, the capsule says so. It is named only when it is the app in front or posts a live notification; otherwise the capsule says Microphone in use.")
             apps.filter { it.first in NotificationMapper.DEFAULT_ASSISTANTS || it.first in s.assistantPackages }.forEach { (pkg, label) ->
@@ -54,6 +55,29 @@ fun ActivitiesScreen() {
                     } })
             }
             TextButton(onClick = { showAll = !showAll }, modifier = Modifier.padding(start = 8.dp)) { Text(if (showAll) "Show fewer" else "Show all apps") }
+        }
+    }
+}
+
+
+/** Saved memos: play, share or delete (fresh red team C5: they were saved but unreachable). */
+@Composable
+fun MemosSection() {
+    val ctx = LocalContext.current
+    var files by remember { mutableStateOf(org.gachichio.capsule.service.MemoService.dir(ctx).listFiles()?.sortedByDescending { it.lastModified() }.orEmpty()) }
+    fun refresh() { files = org.gachichio.capsule.service.MemoService.dir(ctx).listFiles()?.sortedByDescending { it.lastModified() }.orEmpty() }
+    fun uri(f: java.io.File) = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".memos", f)
+    Section("Voice memos") {
+        if (files.isEmpty()) Note("No memos yet. Start one from the Capsule tile or say \"record a memo\".")
+        files.take(30).forEach { f ->
+            ListItem(headlineContent = { Text(f.nameWithoutExtension.removePrefix("memo-")) },
+                supportingContent = { Text("${f.length() / 1024} KB") },
+                trailingContent = { Row {
+                    TextButton(onClick = { openSettings(ctx, Intent(Intent.ACTION_VIEW).setDataAndType(uri(f), "audio/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }) { Text("Play") }
+                    TextButton(onClick = { openSettings(ctx, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("audio/mp4")
+                        .putExtra(Intent.EXTRA_STREAM, uri(f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share memo")) }) { Text("Share") }
+                    TextButton(onClick = { f.delete(); refresh() }) { Text("Delete") }
+                } })
         }
     }
 }

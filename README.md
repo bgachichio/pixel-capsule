@@ -25,7 +25,8 @@ How it compares with iOS and ColorOS, feature by feature: [docs/PARITY.md](docs/
 
 ## Install (sideload)
 
-1. On the phone, open the latest [release](https://github.com/bgachichio/pixel-capsule/releases) and download `pixel-capsule-vX.Y.Z.apk`. Optionally compare its SHA-256 with the `.sha256` file beside it.
+1. On the phone, open the latest [release](https://github.com/bgachichio/pixel-capsule/releases) and download `pixel-capsule-vX.Y.Z.apk`.
+   Signing certificate SHA-256: `added at the first release` (check with `apksigner verify --print-certs`; every genuine release has this value).
 2. Open it and allow your browser to install apps when Android asks.
 3. Open Pixel Capsule and follow **Set up**: *Allow restricted settings* (App info, ⋮), then *Accessibility, Pixel Capsule*, then *Notification access*.
 
@@ -43,7 +44,7 @@ Updates: install the newer APK over the old one. [Obtainium](https://github.com/
 | Location | Trip speed, only while a trip runs | Optional |
 | Notifications | The Stop button while a memo or trip runs | Optional |
 
-Voice commands use only Android's on-device speech recogniser; if it is not installed, voice says so and does nothing. On the lock screen the capsule shows no notification text, and hides activities their app marked secret. Every mirrored activity shows the icon and name of the app it came from, and only Phone, WhatsApp, Telegram, Signal, Meet, Teams and Zoom can show as a call.
+Voice commands use only Android's on-device speech recogniser; if it is not installed, voice says so and does nothing. On the lock screen the capsule shows no notification text (only its colour and a live timer), hides activities their app marked secret, and does nothing on tap until you unlock. Mirrored activities show their app's icon, and the expanded card names it. Only Phone, WhatsApp, Telegram, Signal, Meet, Teams and Zoom can show as a call; that list is by package name, so it trusts that you install those apps from Play. Android does not say which app holds the microphone, so when an assistant is placed only by being in front, the card says "Microphone in use while it is in front".
 
 Memos are saved in the app's private storage and excluded from backup. Diagnostics (About, Copy) hold package names and error kinds, never notification text.
 

@@ -28,8 +28,9 @@ class MemoService : Service() {
         }
         val dir = File(filesDir, "memos").apply { mkdirs() }
         val f = File(dir, "memo-" + SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.UK).format(Date()) + ".m4a").also { file = it }
+        val r = MediaRecorder(this)
         val ok = guarded("memo.start") {
-            rec = MediaRecorder(this).apply {
+            r.apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -40,7 +41,8 @@ class MemoService : Service() {
             }
             true
         } ?: false
-        if (!ok) { finish(save = false); return START_NOT_STICKY }
+        if (!ok) { r.release(); finish(save = false); return START_NOT_STICKY } // never leak the recorder (C4)
+        rec = r
         Engine.audio?.let { it.ownRecordingSessions++ }
         val t = SystemElapsed.elapsedMs()
         ActivityBus.upsert(LiveActivity(KEY, Kind.RECORDING, "", "Voice memo", countUpFromElapsedMs = t,

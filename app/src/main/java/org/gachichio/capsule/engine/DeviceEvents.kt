@@ -68,6 +68,10 @@ class DeviceEvents(private val ctx: Context, private val clock: Clock = SystemEl
             addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
         }
         refreshLock()
+        if (android.os.Build.VERSION.SDK_INT >= 33) guarded("events.lockListener") {
+            ctx.getSystemService(android.app.KeyguardManager::class.java)
+                .addKeyguardLockedStateListener(ctx.mainExecutor, lockListener) // keyguard without screen-off (S7)
+        }
         guarded("events.start") {
             ctx.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED)
             am.registerAudioDeviceCallback(devices, main)
@@ -78,7 +82,12 @@ class DeviceEvents(private val ctx: Context, private val clock: Clock = SystemEl
     fun stop() {
         if (!started) return; started = false
         guarded("events.stop") { ctx.unregisterReceiver(receiver); am.unregisterAudioDeviceCallback(devices); cam.unregisterTorchCallback(torch) }
+        if (android.os.Build.VERSION.SDK_INT >= 33) guarded("events.lockListener.stop") {
+            ctx.getSystemService(android.app.KeyguardManager::class.java).removeKeyguardLockedStateListener(lockListener)
+        }
     }
+
+    private val lockListener = android.app.KeyguardManager.KeyguardLockedStateListener { ActivityBus.setLocked(it) }
 
     private fun refreshLock() {
         ActivityBus.setLocked(guarded("events.lock") { ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked } ?: true)
