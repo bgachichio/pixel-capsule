@@ -54,8 +54,8 @@ Handover packet: [ ] at build
 | F9 | App memory target on the phone | 60 MB PSS (assumed target, measure with `dumpsys meminfo`) | design choice, Compose overlay apps of this size | 2026-12-11 |
 | F10 | Pixel 9 Pro Android version and cutout geometry | unknown, 0 readings (phone not connected) | `adb devices` returned none | 2026-12-11 |
 | F11 | Draft overlay window type | TYPE_APPLICATION_OVERLAY at line 314 | `CapsuleOverlayService.kt` | 2026-12-11 |
-| F12 | Pixel 9 Pro screen in dp | 427 × 952 dp (1280 × 2856 px, density 3.0, 495 ppi) | Google Store spec page; density from px ÷ dp | 2026-12-11 |
-| F13 | Status bar height and cutout box on the Pixel 9 Pro | unpublished; estimate 52 dp (Pixel 9, not Pro, measured 66 dp) and a 26 dp box; replaced by the adb reading in DEPLOY.md step 6 | expo PR report for Pixel 9; GSMArena gives no hole size | 2026-12-11 |
+| F12 | Pixel 9 Pro screen in dp | 427 × 952 dp (1280 × 2856 px, density 3.0, 495 ppi) | Google Store spec; confirmed by adb `wm size` and `wm density` (480) | 2026-12-11 |
+| F13 | Status bar height and cutout on the Pixel 9 Pro | status bar 68 dp (204 px); hole a 98 px circle at (640, 102) px = 32.7 dp, 17.7 to 50.3 dp from the top; Android's bounding box spans 0 to 204 px, so the app reads the cutout path | adb `dumpsys window` and the app's own geometry log, Android 17 | 2026-12-11 |
 | F14 | Android 17 Advanced Protection | turns off accessibility for apps without `isAccessibilityTool`; app does not claim it | Android 17 Advanced Protection notes | 2026-12-11 |
 | F15 | Android developer verification | enforced 2026-09-30 in 4 countries, global in 2027; `adb install` exempt | Android developer verification page | 2026-12-11 |
 | F16 | Codebase after rewrite and two reviews | 47 Kotlin files, 10 test files; first local build 700aee4 on 2026-12-11: compiles, 57 of 57 unit tests pass, lint 0 errors, debug APK 25 MB, release 2.1 MB unsigned | `~/projects/pixel-capsule` | 2026-12-11 |
