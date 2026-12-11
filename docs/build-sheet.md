@@ -58,7 +58,7 @@ Handover packet: [ ] at build
 | F13 | Status bar height and cutout box on the Pixel 9 Pro | unpublished; estimate 52 dp (Pixel 9, not Pro, measured 66 dp) and a 26 dp box; replaced by the adb reading in DEPLOY.md step 6 | expo PR report for Pixel 9; GSMArena gives no hole size | 2026-12-11 |
 | F14 | Android 17 Advanced Protection | turns off accessibility for apps without `isAccessibilityTool`; app does not claim it | Android 17 Advanced Protection notes | 2026-12-11 |
 | F15 | Android developer verification | enforced 2026-09-30 in 4 countries, global in 2027; `adb install` exempt | Android developer verification page | 2026-12-11 |
-| F16 | Codebase after rewrite and two reviews | 47 Kotlin files, 10 test files, 0 compiled; local commits a8a74af to b7496dc (UI/UX review 968a7e7, red team 3 b7496dc) | `~/projects/pixel-capsule` | 2026-12-11 |
+| F16 | Codebase after rewrite and two reviews | 47 Kotlin files, 10 test files; first local build 700aee4 on 2026-12-11: compiles, 57 of 57 unit tests pass, lint 0 errors, debug APK 25 MB, release 2.1 MB unsigned | `~/projects/pixel-capsule` | 2026-12-11 |
 
 **Legend**
 ```mermaid
